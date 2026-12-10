@@ -1,24 +1,42 @@
+using System.ComponentModel;
+using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Wpf;
+using DrawingColor = System.Drawing.Color;
+using DrawingIcon = System.Drawing.Icon;
+using DrawingPoint = System.Drawing.Point;
+using WinForms = System.Windows.Forms;
 
 namespace Gojeh.Host;
 
-internal sealed class MainForm : Form
+internal sealed class MainWindow : Window
 {
-    private const int CardLogicalWidth = 340;
-    private const int CardLogicalHeight = 520;
-    private const int CardMinLogicalWidth = 276;
-    private const int CardMinLogicalHeight = 410;
-    private const int CardMaxLogicalWidth = 720;
-    private const int CardMaxLogicalHeight = 880;
+    // Visible card/pill dimensions plus asymmetric transparent margin so CSS shadows fade to 0% alpha without clipping
+    private const double CardPadX = 20;
+    private const double CardPadTop = 14;
+    private const double CardPadBottom = 26;
+    private const double PillPadX = 14;
+    private const double PillPadTop = 10;
+    private const double PillPadBottom = 18;
 
-    private const int MiniLogicalWidth = 196;
-    private const int MiniLogicalHeight = 46;
-    private const int MiniMinLogicalWidth = 168;
-    private const int MiniMinLogicalHeight = 36;
-    private const int MiniMaxLogicalWidth = 380;
-    private const int MiniMaxLogicalHeight = 92;
+    private const double CardDefaultWidth = 340 + CardPadX * 2;
+    private const double CardDefaultHeight = 520 + CardPadTop + CardPadBottom;
+    private const double CardMinWidth = 276 + CardPadX * 2;
+    private const double CardMinHeight = 410 + CardPadTop + CardPadBottom;
+    private const double CardMaxWidth = 720 + CardPadX * 2;
+    private const double CardMaxHeight = 880 + CardPadTop + CardPadBottom;
+
+    private const double MiniDefaultWidth = 204 + PillPadX * 2;
+    private const double MiniDefaultHeight = 46 + PillPadTop + PillPadBottom;
+    private const double MiniMinWidth = 176 + PillPadX * 2;
+    private const double MiniMinHeight = 36 + PillPadTop + PillPadBottom;
+    private const double MiniMaxWidth = 380 + PillPadX * 2;
+    private const double MiniMaxHeight = 92 + PillPadTop + PillPadBottom;
 
     private const int HotkeyToggleTimer = 1001;
     private const int HotkeyToggleWindow = 1002;
@@ -29,184 +47,182 @@ internal sealed class MainForm : Form
     private readonly UpdateService _updater = new();
     private readonly TaskbarProgress _taskbarProgress = new();
     private readonly NotificationService _notifications;
-    private readonly System.Windows.Forms.Timer _miniTopmostTimer = new();
-    private readonly WebView2 _webView = new();
+    private readonly WebView2CompositionControl _webView = new();
+    private readonly DispatcherTimer _miniTopmostTimer = new();
+    private readonly DispatcherTimer _resizeTimer = new();
 
     private GojehSettings _settings;
     private WindowLayout _layout;
+    private DrawingIcon? _windowIcon;
+    private HwndSource? _hwndSource;
+    private IntPtr _hwnd;
     private string _mode = "card";
     private bool _isLightTheme;
     private bool _isQuitting;
     private bool _isInitialized;
     private bool _isApplyingLayout;
+    private bool _captureStarted;
+    private bool _isDisposed;
 
-    public MainForm()
+    // Active custom resize drag state (needed for AllowsTransparency borderless windows)
+    private string? _resizeEdge;
+    private NativeMethods.POINT _resizeStartCursor;
+    private double _resizeStartLeft;
+    private double _resizeStartTop;
+    private double _resizeStartWidth;
+    private double _resizeStartHeight;
+
+    public MainWindow()
     {
         _notifications = new NotificationService(BringToFrontFromExternal);
         _settings = _storage.LoadSettings();
         _settings.LaunchAtStartup = StartupManager.IsEnabled();
         _layout = _storage.LoadWindowLayout();
-
         _isLightTheme = ResolveInitialLightTheme(_settings.Theme);
-        var initialBg = _isLightTheme ? Color.FromArgb(247, 247, 250) : Color.FromArgb(15, 16, 21);
 
-        Text = "Gojeh";
-        Icon = _tray.CreateAppWindowIcon();
-        FormBorderStyle = FormBorderStyle.None;
-        StartPosition = FormStartPosition.Manual;
-        BackColor = initialBg;
+        Title = "Gojeh";
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        Background = System.Windows.Media.Brushes.Transparent;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.Manual;
         ShowInTaskbar = true;
-        TopMost = _settings.AlwaysOnTop;
+        Topmost = _settings.AlwaysOnTop;
+        UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
+
+        // Per-pixel alpha WebView2CompositionControl — zero jagged regions, silky CSS radius & shadows
+        _webView.DefaultBackgroundColor = DrawingColor.Transparent;
+        Content = _webView;
 
         ApplyModeBounds("card");
-
-        _webView.Dock = DockStyle.Fill;
-        _webView.DefaultBackgroundColor = initialBg;
-        Controls.Add(_webView);
 
         WireTrayEvents();
         _tray.SetTheme(_isLightTheme);
         _media.StatusChanged += OnMediaStatusChanged;
         _updater.StateChanged += OnUpdateStateChanged;
 
-        Load += async (_, _) => await InitializeWebViewAsync();
-        Move += (_, _) => PersistCurrentBounds();
-        ResizeEnd += (_, _) => PersistCurrentBounds();
-        SizeChanged += (_, _) => ApplyWindowCornerRadius();
-        Deactivate += (_, _) => EnsureMiniAboveTaskbar();
-        VisibleChanged += (_, _) =>
+        SourceInitialized += OnSourceInitialized;
+        Loaded += async (_, _) => await InitializeWebViewAsync();
+        LocationChanged += (_, _) => PersistCurrentBounds();
+        Deactivated += (_, _) => EnsureMiniAboveTaskbar();
+        IsVisibleChanged += (_, _) =>
         {
             UpdateWebViewMemoryTarget();
             UpdateMiniTopmostTimer();
         };
-        FormClosing += OnFormClosing;
+        Closing += OnWindowClosing;
 
-        _miniTopmostTimer.Interval = 450;
+        _miniTopmostTimer.Interval = TimeSpan.FromMilliseconds(450);
         _miniTopmostTimer.Tick += (_, _) => EnsureMiniAboveTaskbar();
+
+        _resizeTimer.Interval = TimeSpan.FromMilliseconds(12);
+        _resizeTimer.Tick += OnResizeTimerTick;
     }
 
-    protected override CreateParams CreateParams
+    private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        get
-        {
-            var cp = base.CreateParams;
-            // Enable native OS borderless resizing while WM_NCCALCSIZE strips the frame
-            cp.Style |= NativeMethods.WS_THICKFRAME | NativeMethods.WS_MINIMIZEBOX;
-            // Subtle drop shadow on Windows 10 where DWM rounded border may not apply
-            cp.ClassStyle |= 0x00020000; // CS_DROPSHADOW
-            return cp;
-        }
-    }
+        _hwnd = new WindowInteropHelper(this).Handle;
+        _hwndSource = HwndSource.FromHwnd(_hwnd);
+        _hwndSource?.AddHook(WndProcHook);
 
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        ApplyWindowCornerRadius();
+        ApplyWindowIcon(_tray.CreateAppWindowIcon());
 
         // Global hotkeys: Ctrl+Alt+P (Start/Pause), Ctrl+Alt+G (Show/Hide)
         NativeMethods.RegisterHotKey(
-            Handle,
+            _hwnd,
             HotkeyToggleTimer,
             NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT,
-            (uint)Keys.P);
+            (uint)WinForms.Keys.P);
 
         NativeMethods.RegisterHotKey(
-            Handle,
+            _hwnd,
             HotkeyToggleWindow,
             NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT,
-            (uint)Keys.G);
+            (uint)WinForms.Keys.G);
     }
 
-    protected override void OnHandleDestroyed(EventArgs e)
+    private IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        NativeMethods.UnregisterHotKey(Handle, HotkeyToggleTimer);
-        NativeMethods.UnregisterHotKey(Handle, HotkeyToggleWindow);
-        base.OnHandleDestroyed(e);
-    }
-
-    protected override void WndProc(ref Message m)
-    {
-        if (m.Msg == NativeMethods.WM_NCCALCSIZE && m.WParam != IntPtr.Zero)
+        if (msg == NativeMethods.WM_HOTKEY)
         {
-            m.Result = IntPtr.Zero;
-            return;
-        }
-
-        if (m.Msg == NativeMethods.WM_HOTKEY)
-        {
-            int id = m.WParam.ToInt32();
+            int id = wParam.ToInt32();
             if (id == HotkeyToggleTimer)
             {
                 SendToUi("command:toggleTimer");
+                handled = true;
             }
             else if (id == HotkeyToggleWindow)
             {
                 ToggleVisibility();
+                handled = true;
             }
-            return;
         }
 
-        base.WndProc(ref m);
+        return IntPtr.Zero;
     }
 
     public void BringToFrontFromExternal()
     {
-        if (InvokeRequired)
+        if (!Dispatcher.CheckAccess())
         {
-            BeginInvoke(BringToFrontFromExternal);
+            Dispatcher.BeginInvoke(BringToFrontFromExternal);
             return;
         }
 
+        if (_isDisposed) return;
         Show();
-        WindowState = FormWindowState.Normal;
+        WindowState = WindowState.Normal;
         Activate();
+    }
+
+    private void ApplyWindowIcon(DrawingIcon nextIcon)
+    {
+        if (_isDisposed)
+        {
+            nextIcon.Dispose();
+            return;
+        }
+
+        var oldIcon = _windowIcon;
+        _windowIcon = nextIcon;
+        if (_hwnd != IntPtr.Zero)
+        {
+            NativeMethods.SendMessage(_hwnd, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_BIG, nextIcon.Handle);
+            NativeMethods.SendMessage(_hwnd, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_SMALL, nextIcon.Handle);
+        }
+        oldIcon?.Dispose();
     }
 
     private void WireTrayEvents()
     {
         _tray.UpdateChecks(isMiniMode: false, isAlwaysOnTop: _settings.AlwaysOnTop);
+        _tray.WindowIconChanged += nextIcon => Dispatcher.BeginInvoke(() => ApplyWindowIcon(nextIcon));
 
-        _tray.WindowIconChanged += nextIcon =>
-        {
-            if (IsDisposed)
-            {
-                nextIcon.Dispose();
-                return;
-            }
-            var oldIcon = Icon;
-            Icon = nextIcon;
-            if (IsHandleCreated)
-            {
-                NativeMethods.SendMessage(Handle, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_BIG, nextIcon.Handle);
-                NativeMethods.SendMessage(Handle, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_SMALL, nextIcon.Handle);
-            }
-            oldIcon?.Dispose();
-        };
-
-        _tray.ToggleWindowRequested += ToggleVisibility;
-        _tray.ToggleTimerRequested += () => SendToUi("command:toggleTimer");
-        _tray.SkipPhaseRequested += () => SendToUi("command:skipPhase");
-        _tray.ToggleMiniModeRequested += () =>
+        _tray.ToggleWindowRequested += () => Dispatcher.BeginInvoke(ToggleVisibility);
+        _tray.ToggleTimerRequested += () => Dispatcher.BeginInvoke(() => SendToUi("command:toggleTimer"));
+        _tray.SkipPhaseRequested += () => Dispatcher.BeginInvoke(() => SendToUi("command:skipPhase"));
+        _tray.ToggleMiniModeRequested += () => Dispatcher.BeginInvoke(() =>
         {
             var next = _mode == "mini" ? "card" : "mini";
             ApplyMode(next);
             SendToUi("command:setMode", new { mode = next });
-            if (!Visible) BringToFrontFromExternal();
-        };
-        _tray.ToggleAlwaysOnTopRequested += () =>
+            if (!IsVisible) BringToFrontFromExternal();
+        });
+        _tray.ToggleAlwaysOnTopRequested += () => Dispatcher.BeginInvoke(() =>
         {
             var next = !_settings.AlwaysOnTop;
             _settings.AlwaysOnTop = next;
             _storage.SaveSettings(_settings);
-            TopMost = _mode == "mini" || next;
+            Topmost = _mode == "mini" || next;
             _tray.UpdateChecks(_mode == "mini", next);
             SendToUi("command:setAlwaysOnTop", new { enabled = next });
-        };
-        _tray.QuitRequested += () =>
+        });
+        _tray.QuitRequested += () => Dispatcher.BeginInvoke(() =>
         {
             _isQuitting = true;
             Close();
-        };
+        });
     }
 
     private async Task InitializeWebViewAsync()
@@ -246,11 +262,11 @@ internal sealed class MainForm : Form
                 var wwwroot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
                 if (!Directory.Exists(wwwroot))
                 {
-                    MessageBox.Show(
+                    System.Windows.MessageBox.Show(
                         $"UI bundle not found at:\n{wwwroot}\n\nRun build.ps1 first.",
                         "Gojeh",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
                     _isQuitting = true;
                     Close();
                     return;
@@ -268,11 +284,11 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
+            System.Windows.MessageBox.Show(
                 $"Failed to initialize WebView2 runtime:\n{ex.Message}",
                 "Gojeh",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
             _isQuitting = true;
             Close();
         }
@@ -319,37 +335,23 @@ internal sealed class MainForm : Form
                     break;
 
                 case "window:drag":
-                    NativeMethods.ReleaseCapture();
-                    NativeMethods.SendMessage(
-                        Handle,
-                        NativeMethods.WM_NCLBUTTONDOWN,
-                        (IntPtr)NativeMethods.HTCAPTION,
-                        IntPtr.Zero);
+                    if (_hwnd != IntPtr.Zero)
+                    {
+                        NativeMethods.ReleaseCapture();
+                        NativeMethods.SendMessage(
+                            _hwnd,
+                            NativeMethods.WM_NCLBUTTONDOWN,
+                            (IntPtr)NativeMethods.HTCAPTION,
+                            IntPtr.Zero);
+                    }
                     break;
 
                 case "window:resize":
                 {
                     var payload = envelope.Payload.Deserialize<ResizePayload>(BridgeJson.Options);
-                    int hitTest = payload?.Edge switch
+                    if (!string.IsNullOrWhiteSpace(payload?.Edge))
                     {
-                        "left" => NativeMethods.HTLEFT,
-                        "right" => NativeMethods.HTRIGHT,
-                        "top" => NativeMethods.HTTOP,
-                        "bottom" => NativeMethods.HTBOTTOM,
-                        "topLeft" => NativeMethods.HTTOPLEFT,
-                        "topRight" => NativeMethods.HTTOPRIGHT,
-                        "bottomLeft" => NativeMethods.HTBOTTOMLEFT,
-                        "bottomRight" => NativeMethods.HTBOTTOMRIGHT,
-                        _ => 0,
-                    };
-                    if (hitTest != 0)
-                    {
-                        NativeMethods.ReleaseCapture();
-                        NativeMethods.SendMessage(
-                            Handle,
-                            NativeMethods.WM_NCLBUTTONDOWN,
-                            (IntPtr)hitTest,
-                            IntPtr.Zero);
+                        BeginCustomResize(payload.Edge);
                     }
                     break;
                 }
@@ -370,7 +372,7 @@ internal sealed class MainForm : Form
                     if (payload is not null)
                     {
                         _settings.AlwaysOnTop = payload.Enabled;
-                        TopMost = _mode == "mini" || payload.Enabled;
+                        Topmost = _mode == "mini" || payload.Enabled;
                         _tray.UpdateChecks(_mode == "mini", payload.Enabled);
                     }
                     break;
@@ -405,9 +407,8 @@ internal sealed class MainForm : Form
                         {
                             _ = _media.SetWatchTargetAsync(_settings.MediaTarget);
                         }
-                        TopMost = _mode == "mini" || _settings.AlwaysOnTop;
+                        Topmost = _mode == "mini" || _settings.AlwaysOnTop;
                         _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop);
-                        ApplyWindowCornerRadius();
                     }
                     break;
                 }
@@ -430,10 +431,8 @@ internal sealed class MainForm : Form
                 }
 
                 case "sound:pickCustom":
-                {
                     PickCustomChimeFile();
                     break;
-                }
 
                 case "tray:update":
                 {
@@ -441,9 +440,9 @@ internal sealed class MainForm : Form
                     if (update is not null)
                     {
                         _tray.UpdateState(update);
-                        if (IsHandleCreated)
+                        if (_hwnd != IntPtr.Zero)
                         {
-                            _taskbarProgress.Update(Handle, update.Phase, update.Status, update.Progress);
+                            _taskbarProgress.Update(_hwnd, update.Phase, update.Status, update.Progress);
                         }
                     }
                     break;
@@ -531,34 +530,111 @@ internal sealed class MainForm : Form
         }
     }
 
+    private void BeginCustomResize(string edge)
+    {
+        if (!NativeMethods.GetCursorPos(out var cursor)) return;
+        _resizeEdge = edge;
+        _resizeStartCursor = cursor;
+        _resizeStartLeft = Left;
+        _resizeStartTop = Top;
+        _resizeStartWidth = Width;
+        _resizeStartHeight = Height;
+        _resizeTimer.Start();
+    }
+
+    private void OnResizeTimerTick(object? sender, EventArgs e)
+    {
+        if (_resizeEdge is null || (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LBUTTON) & 0x8000) == 0)
+        {
+            _resizeTimer.Stop();
+            _resizeEdge = null;
+            PersistCurrentBounds();
+            return;
+        }
+
+        if (!NativeMethods.GetCursorPos(out var cur)) return;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+        double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+
+        double dx = (cur.X - _resizeStartCursor.X) / scaleX;
+        double dy = (cur.Y - _resizeStartCursor.Y) / scaleY;
+
+        double minW = _mode == "mini" ? MiniMinWidth : CardMinWidth;
+        double maxW = _mode == "mini" ? MiniMaxWidth : CardMaxWidth;
+        double minH = _mode == "mini" ? MiniMinHeight : CardMinHeight;
+        double maxH = _mode == "mini" ? MiniMaxHeight : CardMaxHeight;
+
+        double newLeft = _resizeStartLeft;
+        double newTop = _resizeStartTop;
+        double newWidth = _resizeStartWidth;
+        double newHeight = _resizeStartHeight;
+
+        if (_resizeEdge is "right" or "topRight" or "bottomRight")
+        {
+            newWidth = Math.Clamp(_resizeStartWidth + dx, minW, maxW);
+        }
+        else if (_resizeEdge is "left" or "topLeft" or "bottomLeft")
+        {
+            double clampedW = Math.Clamp(_resizeStartWidth - dx, minW, maxW);
+            newLeft = _resizeStartLeft + (_resizeStartWidth - clampedW);
+            newWidth = clampedW;
+        }
+
+        if (_resizeEdge is "bottom" or "bottomLeft" or "bottomRight")
+        {
+            newHeight = Math.Clamp(_resizeStartHeight + dy, minH, maxH);
+        }
+        else if (_resizeEdge is "top" or "topLeft" or "topRight")
+        {
+            double clampedH = Math.Clamp(_resizeStartHeight - dy, minH, maxH);
+            newTop = _resizeStartTop + (_resizeStartHeight - clampedH);
+            newHeight = clampedH;
+        }
+
+        _isApplyingLayout = true;
+        try
+        {
+            Left = newLeft;
+            Top = newTop;
+            Width = newWidth;
+            Height = newHeight;
+        }
+        finally
+        {
+            _isApplyingLayout = false;
+        }
+    }
+
     private void OnMediaStatusChanged(MediaStatusResponse status)
     {
-        if (!IsDisposed && IsHandleCreated)
+        if (!_isDisposed)
         {
-            BeginInvoke(() => SendToUi("media:status", status));
+            Dispatcher.BeginInvoke(() => SendToUi("media:status", status));
         }
     }
 
     private void OnUpdateStateChanged(UpdateStatePayload state)
     {
-        if (!IsDisposed && IsHandleCreated)
+        if (!_isDisposed)
         {
-            BeginInvoke(() => SendToUi("update:state", state));
+            Dispatcher.BeginInvoke(() => SendToUi("update:state", state));
         }
     }
 
     private async Task SendMediaStatusAsync(string target)
     {
         var status = await _media.GetStatusAsync(target, forceReloadThumbnail: true);
-        if (!IsDisposed && IsHandleCreated)
+        if (!_isDisposed)
         {
-            BeginInvoke(() => SendToUi("media:status", status));
+            _ = Dispatcher.BeginInvoke(() => SendToUi("media:status", status));
         }
     }
 
     private void PickCustomChimeFile()
     {
-        using var dialog = new OpenFileDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Choose Custom Chime Sound",
             Filter = "Audio Files (*.mp3;*.wav;*.ogg;*.m4a;*.flac)|*.mp3;*.wav;*.ogg;*.m4a;*.flac|All Files (*.*)|*.*",
@@ -566,17 +642,17 @@ internal sealed class MainForm : Form
             Multiselect = false,
         };
 
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (dialog.ShowDialog(this) != true) return;
 
         var saved = _storage.SaveCustomChime(dialog.FileName);
         if (saved is null)
         {
-            MessageBox.Show(
+            System.Windows.MessageBox.Show(
                 this,
                 "Could not load that audio file (max size is 10 MB).",
                 "Gojeh",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
@@ -590,8 +666,6 @@ internal sealed class MainForm : Form
             dataUrl = saved.Value.DataUrl,
         });
     }
-
-    private bool _captureStarted;
 
     private void MaybeStartScreenshotCapture()
     {
@@ -611,31 +685,25 @@ internal sealed class MainForm : Form
         {
             Directory.CreateDirectory(outDir);
 
-            // Wait for live Spotify cover & layout to settle
             await _media.StartWatchingAsync(_settings.MediaTarget);
             await Task.Delay(1400);
 
-            // Start timer briefly so screenshots show active running state + ring progress
             SendToUi("command:toggleTimer");
             await Task.Delay(2500);
 
-            // 1. Focus Card with Blurred Spotify Cover + Now Playing
             await CaptureWebViewPngAsync(Path.Combine(outDir, "focus-cover.png"));
 
-            // 2. Settings Drawer
             SendToUi("command:setSettingsOpen", new { open = true });
             await Task.Delay(450);
             await CaptureWebViewPngAsync(Path.Combine(outDir, "settings.png"));
             SendToUi("command:setSettingsOpen", new { open = false });
             await Task.Delay(250);
 
-            // 3. Mini Pill Mode
             ApplyMode("mini");
             SendToUi("command:setMode", new { mode = "mini" });
             await Task.Delay(600);
             await CaptureWebViewPngAsync(Path.Combine(outDir, "mini-pill.png"));
 
-            // 4. Switch back to Card + Phase Glow (no cover)
             ApplyMode("card");
             SendToUi("command:setMode", new { mode = "card" });
             var phaseSettings = _storage.LoadSettings();
@@ -648,14 +716,13 @@ internal sealed class MainForm : Form
             await Task.Delay(650);
             await CaptureWebViewPngAsync(Path.Combine(outDir, "focus-phase.png"));
 
-            // Pause timer cleanly before exiting
             SendToUi("command:toggleTimer");
             await Task.Delay(250);
         }
         finally
         {
             _isQuitting = true;
-            BeginInvoke(Close);
+            _ = Dispatcher.BeginInvoke(Close);
         }
     }
 
@@ -697,70 +764,21 @@ internal sealed class MainForm : Form
         PersistCurrentBounds();
         _mode = normalized;
 
-        TopMost = _mode == "mini" || _settings.AlwaysOnTop;
+        Topmost = _mode == "mini" || _settings.AlwaysOnTop;
         ApplyModeBounds(_mode);
-        ApplyWindowCornerRadius();
         _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop);
         UpdateMiniTopmostTimer();
         EnsureMiniAboveTaskbar();
     }
 
-    private void ApplyWindowCornerRadius()
-    {
-        if (!IsHandleCreated || IsDisposed || Width <= 0 || Height <= 0) return;
-
-        int logicalRadius = _mode == "mini"
-            ? Math.Clamp(_settings.PillBorderRadius, 0, 28)
-            : Math.Clamp(_settings.CardBorderRadius, 0, 28);
-
-        if (logicalRadius <= 9)
-        {
-            // Use native Windows 11 DWM anti-aliased rounding & shadow for 0 / small / standard radii
-            if (Region is not null)
-            {
-                var old = Region;
-                Region = null;
-                old.Dispose();
-            }
-
-            int pref = logicalRadius == 0
-                ? NativeMethods.DWMWCP_DONOTROUND
-                : logicalRadius <= 5
-                    ? NativeMethods.DWMWCP_ROUNDSMALL
-                    : NativeMethods.DWMWCP_ROUND;
-
-            NativeMethods.ApplyModernWindowChrome(Handle, _isLightTheme, pref);
-            return;
-        }
-
-        // Custom larger radius (10..28 logical px, including full capsule pill)
-        NativeMethods.ApplyModernWindowChrome(Handle, _isLightTheme, NativeMethods.DWMWCP_DONOTROUND);
-
-        float scale = DeviceDpi / 96f;
-        float maxR = Math.Min(Width, Height) / 2f;
-        float r = Math.Min(logicalRadius * scale, maxR);
-        float d = r * 2f;
-
-        using var path = new System.Drawing.Drawing2D.GraphicsPath();
-        path.AddArc(0, 0, d, d, 180, 90);
-        path.AddArc(Width - d, 0, d, d, 270, 90);
-        path.AddArc(Width - d, Height - d, d, d, 0, 90);
-        path.AddArc(0, Height - d, d, d, 90, 90);
-        path.CloseFigure();
-
-        var prev = Region;
-        Region = new Region(path);
-        prev?.Dispose();
-    }
-
     private void UpdateMiniTopmostTimer()
     {
-        bool shouldRun = _mode == "mini" && Visible && !IsDisposed;
-        if (shouldRun && !_miniTopmostTimer.Enabled)
+        bool shouldRun = _mode == "mini" && IsVisible && !_isDisposed;
+        if (shouldRun && !_miniTopmostTimer.IsEnabled)
         {
             _miniTopmostTimer.Start();
         }
-        else if (!shouldRun && _miniTopmostTimer.Enabled)
+        else if (!shouldRun && _miniTopmostTimer.IsEnabled)
         {
             _miniTopmostTimer.Stop();
         }
@@ -768,11 +786,11 @@ internal sealed class MainForm : Form
 
     private void EnsureMiniAboveTaskbar()
     {
-        if (_mode != "mini" || !Visible || IsDisposed || !IsHandleCreated) return;
-        if (NativeMethods.IsTaskbarAboveWindow(Handle))
+        if (_mode != "mini" || !IsVisible || _isDisposed || _hwnd == IntPtr.Zero) return;
+        if (NativeMethods.IsTaskbarAboveWindow(_hwnd))
         {
             NativeMethods.SetWindowPos(
-                Handle,
+                _hwnd,
                 NativeMethods.HWND_TOPMOST,
                 0,
                 0,
@@ -786,14 +804,6 @@ internal sealed class MainForm : Form
     {
         if (_isLightTheme == isLight) return;
         _isLightTheme = isLight;
-
-        var bg = isLight ? Color.FromArgb(247, 247, 250) : Color.FromArgb(15, 16, 21);
-        BackColor = bg;
-        _webView.DefaultBackgroundColor = bg;
-        if (IsHandleCreated)
-        {
-            ApplyWindowCornerRadius();
-        }
         _tray.SetTheme(isLight);
     }
 
@@ -824,36 +834,19 @@ internal sealed class MainForm : Form
         _isApplyingLayout = true;
         try
         {
-            float scale = DeviceDpi / 96f;
             if (mode == "mini")
             {
-                MinimumSize = new Size(
-                    (int)Math.Round(MiniMinLogicalWidth * scale),
-                    (int)Math.Round(MiniMinLogicalHeight * scale));
-                MaximumSize = new Size(
-                    (int)Math.Round(MiniMaxLogicalWidth * scale),
-                    (int)Math.Round(MiniMaxLogicalHeight * scale));
-
-                int w = _layout.MiniWidth ?? (int)Math.Round(MiniLogicalWidth * scale);
-                int h = _layout.MiniHeight ?? (int)Math.Round(MiniLogicalHeight * scale);
-                Size = new Size(
-                    Math.Clamp(w, MinimumSize.Width, MaximumSize.Width),
-                    Math.Clamp(h, MinimumSize.Height, MaximumSize.Height));
+                double w = _layout.MiniWidth ?? MiniDefaultWidth;
+                double h = _layout.MiniHeight ?? MiniDefaultHeight;
+                Width = Math.Clamp(w, MiniMinWidth, MiniMaxWidth);
+                Height = Math.Clamp(h, MiniMinHeight, MiniMaxHeight);
             }
             else
             {
-                MinimumSize = new Size(
-                    (int)Math.Round(CardMinLogicalWidth * scale),
-                    (int)Math.Round(CardMinLogicalHeight * scale));
-                MaximumSize = new Size(
-                    (int)Math.Round(CardMaxLogicalWidth * scale),
-                    (int)Math.Round(CardMaxLogicalHeight * scale));
-
-                int w = _layout.CardWidth ?? (int)Math.Round(CardLogicalWidth * scale);
-                int h = _layout.CardHeight ?? (int)Math.Round(CardLogicalHeight * scale);
-                Size = new Size(
-                    Math.Clamp(w, MinimumSize.Width, MaximumSize.Width),
-                    Math.Clamp(h, MinimumSize.Height, MaximumSize.Height));
+                double w = _layout.CardWidth ?? CardDefaultWidth;
+                double h = _layout.CardHeight ?? CardDefaultHeight;
+                Width = Math.Clamp(w, CardMinWidth, CardMaxWidth);
+                Height = Math.Clamp(h, CardMinHeight, CardMaxHeight);
             }
 
             RestoreWindowLocation(mode);
@@ -866,55 +859,73 @@ internal sealed class MainForm : Form
 
     private void RestoreWindowLocation(string mode)
     {
-        var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1080);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+        double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+
+        var primaryWa = WinForms.Screen.PrimaryScreen?.WorkingArea ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
+        double waLeft = primaryWa.Left / scaleX;
+        double waTop = primaryWa.Top / scaleY;
+        double waWidth = primaryWa.Width / scaleX;
+        double waHeight = primaryWa.Height / scaleY;
 
         int? savedX = mode == "mini" ? _layout.MiniX : _layout.CardX;
         int? savedY = mode == "mini" ? _layout.MiniY : _layout.CardY;
 
-        Point target;
+        double targetX;
+        double targetY;
         if (savedX.HasValue && savedY.HasValue)
         {
-            target = new Point(savedX.Value, savedY.Value);
+            targetX = savedX.Value;
+            targetY = savedY.Value;
         }
         else if (mode == "mini")
         {
-            // Default mini pill to neat top-right corner with breathing room
-            int margin = (int)Math.Round(20 * (DeviceDpi / 96f));
-            target = new Point(area.Right - Width - margin, area.Top + margin);
+            targetX = waLeft + waWidth - Width - 16;
+            targetY = waTop + 16;
         }
         else
         {
-            // Center card on primary monitor
-            target = new Point(
-                area.Left + (area.Width - Width) / 2,
-                area.Top + (area.Height - Height) / 2);
+            targetX = waLeft + (waWidth - Width) / 2.0;
+            targetY = waTop + (waHeight - Height) / 2.0;
         }
 
-        // Clamp onto a visible screen area (Mini Pill allows docking over the taskbar via Bounds)
-        var screen = Screen.FromPoint(target);
-        var bounds = mode == "mini" ? screen.Bounds : screen.WorkingArea;
-        int clampedX = Math.Clamp(target.X, bounds.Left, Math.Max(bounds.Left, bounds.Right - Width));
-        int clampedY = Math.Clamp(target.Y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - Height));
-        Location = new Point(clampedX, clampedY);
+        // Clamp onto visible screen area (Mini Pill allows docking over the taskbar via Bounds)
+        var screen = WinForms.Screen.FromPoint(new DrawingPoint(
+            (int)Math.Round(targetX * scaleX),
+            (int)Math.Round(targetY * scaleY)));
+        var rawRect = mode == "mini" ? screen.Bounds : screen.WorkingArea;
+
+        double bLeft = rawRect.Left / scaleX;
+        double bTop = rawRect.Top / scaleY;
+        double bRight = rawRect.Right / scaleX;
+        double bBottom = rawRect.Bottom / scaleY;
+
+        double padX = mode == "mini" ? PillPadX : CardPadX;
+        double padTop = mode == "mini" ? PillPadTop : CardPadTop;
+        double padBottom = mode == "mini" ? PillPadBottom : CardPadBottom;
+
+        Left = Math.Clamp(targetX, bLeft - padX, Math.Max(bLeft - padX, bRight - Width + padX));
+        Top = Math.Clamp(targetY, bTop - padTop, Math.Max(bTop - padTop, bBottom - Height + padBottom));
     }
 
     private void PersistCurrentBounds()
     {
-        if (_isApplyingLayout || !Visible || WindowState != FormWindowState.Normal) return;
+        if (_isApplyingLayout || !IsVisible || WindowState != WindowState.Normal) return;
 
         if (_mode == "mini")
         {
-            _layout.MiniX = Location.X;
-            _layout.MiniY = Location.Y;
-            _layout.MiniWidth = Width;
-            _layout.MiniHeight = Height;
+            _layout.MiniX = (int)Math.Round(Left);
+            _layout.MiniY = (int)Math.Round(Top);
+            _layout.MiniWidth = (int)Math.Round(Width);
+            _layout.MiniHeight = (int)Math.Round(Height);
         }
         else
         {
-            _layout.CardX = Location.X;
-            _layout.CardY = Location.Y;
-            _layout.CardWidth = Width;
-            _layout.CardHeight = Height;
+            _layout.CardX = (int)Math.Round(Left);
+            _layout.CardY = (int)Math.Round(Top);
+            _layout.CardWidth = (int)Math.Round(Width);
+            _layout.CardHeight = (int)Math.Round(Height);
         }
 
         _storage.SaveWindowLayout(_layout);
@@ -925,7 +936,7 @@ internal sealed class MainForm : Form
         if (!_isInitialized || _webView.CoreWebView2 is null) return;
         try
         {
-            _webView.CoreWebView2.MemoryUsageTargetLevel = Visible
+            _webView.CoreWebView2.MemoryUsageTargetLevel = IsVisible
                 ? CoreWebView2MemoryUsageTargetLevel.Normal
                 : CoreWebView2MemoryUsageTargetLevel.Low;
         }
@@ -937,7 +948,7 @@ internal sealed class MainForm : Form
 
     private void ToggleVisibility()
     {
-        if (Visible)
+        if (IsVisible)
         {
             Hide();
         }
@@ -947,23 +958,34 @@ internal sealed class MainForm : Form
         }
     }
 
-    private void OnFormClosing(object? sender, FormClosingEventArgs e)
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
-        if (!_isQuitting && e.CloseReason == CloseReason.UserClosing)
+        if (!_isQuitting)
         {
             e.Cancel = true;
             Hide();
             return;
         }
 
+        _isDisposed = true;
         PersistCurrentBounds();
+        _resizeTimer.Stop();
         _miniTopmostTimer.Stop();
-        _miniTopmostTimer.Dispose();
+
+        if (_hwnd != IntPtr.Zero)
+        {
+            NativeMethods.UnregisterHotKey(_hwnd, HotkeyToggleTimer);
+            NativeMethods.UnregisterHotKey(_hwnd, HotkeyToggleWindow);
+        }
+        _hwndSource?.RemoveHook(WndProcHook);
+
         _media.StatusChanged -= OnMediaStatusChanged;
         _media.Dispose();
         _updater.StateChanged -= OnUpdateStateChanged;
         _updater.Dispose();
         _taskbarProgress.Dispose();
         _tray.Dispose();
+        _windowIcon?.Dispose();
+        _webView.Dispose();
     }
 }

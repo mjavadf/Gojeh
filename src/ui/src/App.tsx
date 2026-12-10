@@ -375,7 +375,6 @@ export const App: React.FC = () => {
     mode === 'mini'
       ? Math.max(0, Math.min(28, settings.pillBorderRadius ?? 16))
       : Math.max(0, Math.min(28, settings.cardBorderRadius ?? 8));
-  const hasCustomRadius = activeRadius >= 10;
 
   const coverRgb = mediaStatus?.coverRgb;
   const rootStyle = {
@@ -409,38 +408,41 @@ export const App: React.FC = () => {
 
   if (mode === 'mini') {
     return (
-      <main
-        className={`app-root mode-mini ${useBlurredCover ? 'has-blurred-cover' : ''} ${hasCustomRadius ? 'has-custom-radius' : ''}`}
-        style={rootStyle}
-      >
-        {useBlurredCover && mediaStatus?.thumbnailDataUrl && (
-          <div
-            className={`cover-backdrop cover-backdrop-mini ${isRunning ? 'is-running' : ''}`}
-            style={{ backgroundImage: `url("${mediaStatus.thumbnailDataUrl}")` }}
-            aria-hidden="true"
+      <div className="window-shell shell-mini">
+        <main
+          className={`app-root mode-mini ${useBlurredCover ? 'has-blurred-cover' : ''}`}
+          style={rootStyle}
+        >
+          {useBlurredCover && mediaStatus?.thumbnailDataUrl && (
+            <div
+              className={`cover-backdrop cover-backdrop-mini ${isRunning ? 'is-running' : ''}`}
+              style={{ backgroundImage: `url("${mediaStatus.thumbnailDataUrl}")` }}
+              aria-hidden="true"
+            />
+          )}
+          <ResizeHandles
+            onResizeStart={(edge) => hostBridge.startWindowResize(edge)}
+            showCornerGrip={false}
           />
-        )}
-        <ResizeHandles
-          onResizeStart={(edge) => hostBridge.startWindowResize(edge)}
-          showCornerGrip={false}
-        />
-        <MiniPill
-          snapshot={snapshot}
-          onToggle={toggleTimer}
-          onPauseForEdit={() => engineRef.current?.pause()}
-          onSetCustomTime={handleSetCustomTime}
-          onExpand={() => switchMode('card')}
-          onDragStart={() => hostBridge.startWindowDrag()}
-        />
-      </main>
+          <MiniPill
+            snapshot={snapshot}
+            onToggle={toggleTimer}
+            onPauseForEdit={() => engineRef.current?.pause()}
+            onSetCustomTime={handleSetCustomTime}
+            onExpand={() => switchMode('card')}
+            onDragStart={() => hostBridge.startWindowDrag()}
+          />
+        </main>
+      </div>
     );
   }
 
   return (
-    <main
-      className={`app-root mode-card ${useBlurredCover ? 'has-blurred-cover' : ''} ${hasCustomRadius ? 'has-custom-radius' : ''}`}
-      style={rootStyle}
-    >
+    <div className="window-shell shell-card">
+      <main
+        className={`app-root mode-card ${useBlurredCover ? 'has-blurred-cover' : ''}`}
+        style={rootStyle}
+      >
       {useBlurredCover && mediaStatus?.thumbnailDataUrl && (
         <div
           className={`cover-backdrop ${isRunning ? 'is-running' : ''}`}
@@ -553,6 +555,7 @@ export const App: React.FC = () => {
           setOnboardingOpen(false);
         }}
       />
-    </main>
+      </main>
+    </div>
   );
 };

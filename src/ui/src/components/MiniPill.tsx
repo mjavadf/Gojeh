@@ -11,6 +11,11 @@ interface MiniPillProps {
   onDragStart: () => void;
 }
 
+const RING_SIZE = 22;
+const RING_STROKE = 2.4;
+const RING_RADIUS = (RING_SIZE - RING_STROKE * 2) / 2;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
 export const MiniPill: React.FC<MiniPillProps> = ({
   snapshot,
   onToggle,
@@ -25,6 +30,7 @@ export const MiniPill: React.FC<MiniPillProps> = ({
 
   const isRunning = snapshot.status === 'running';
   const meta = PHASE_META[snapshot.phase];
+  const dashOffset = RING_CIRCUMFERENCE * (1 - snapshot.progress);
 
   useEffect(() => {
     if (editing && inputRef.current) {
@@ -65,7 +71,35 @@ export const MiniPill: React.FC<MiniPillProps> = ({
       title={`${meta.label} · Drag to move · Right-click time to edit · Double-click to expand`}
     >
       <div className="mini-left">
-        <span className={`mini-dot ${isRunning ? 'is-pulsing' : ''}`} />
+        <div className="mini-ring-wrap" aria-hidden="true">
+          <svg
+            className="mini-ring-svg"
+            width={RING_SIZE}
+            height={RING_SIZE}
+            viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
+          >
+            <circle
+              className="mini-ring-track"
+              cx={RING_SIZE / 2}
+              cy={RING_SIZE / 2}
+              r={RING_RADIUS}
+              strokeWidth={RING_STROKE}
+            />
+            {snapshot.progress > 0 && (
+              <circle
+                className="mini-ring-progress"
+                cx={RING_SIZE / 2}
+                cy={RING_SIZE / 2}
+                r={RING_RADIUS}
+                strokeWidth={RING_STROKE}
+                strokeDasharray={RING_CIRCUMFERENCE}
+                strokeDashoffset={dashOffset}
+              />
+            )}
+          </svg>
+          <span className={`mini-dot ${isRunning ? 'is-pulsing' : ''}`} />
+        </div>
+
         {editing ? (
           <input
             ref={inputRef}
@@ -120,13 +154,6 @@ export const MiniPill: React.FC<MiniPillProps> = ({
         >
           <ExpandIcon size={13} />
         </button>
-      </div>
-
-      <div className="mini-progress-track">
-        <div
-          className="mini-progress-fill"
-          style={{ width: `${Math.round(snapshot.progress * 1000) / 10}%` }}
-        />
       </div>
     </div>
   );

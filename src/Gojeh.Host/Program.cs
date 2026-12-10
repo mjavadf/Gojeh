@@ -1,3 +1,4 @@
+using System.Windows;
 using Velopack;
 
 namespace Gojeh.Host;
@@ -47,8 +48,12 @@ internal static class Program
 
         using var wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeEventName);
 
-        ApplicationConfiguration.Initialize();
-        using var mainForm = new MainForm();
+        var app = new System.Windows.Application
+        {
+            ShutdownMode = ShutdownMode.OnMainWindowClose,
+        };
+
+        var mainWindow = new MainWindow();
 
         using var cts = new CancellationTokenSource();
         var wakeListener = Task.Run(() =>
@@ -57,12 +62,12 @@ internal static class Program
             {
                 if (wakeEvent.WaitOne(500))
                 {
-                    mainForm.BringToFrontFromExternal();
+                    mainWindow.BringToFrontFromExternal();
                 }
             }
         });
 
-        Application.Run(mainForm);
+        app.Run(mainWindow);
 
         cts.Cancel();
         try { wakeListener.Wait(800); } catch { /* ignore shutdown race */ }

@@ -1,4 +1,5 @@
 using System.Drawing.Imaging;
+using System.IO;
 using System.Security;
 using Microsoft.Win32;
 using Windows.Data.Xml.Dom;
