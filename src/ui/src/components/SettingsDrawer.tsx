@@ -381,7 +381,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         className={settings.pillTheme === 'system' ? 'is-active' : ''}
                         onClick={() => onChange({ pillTheme: 'system' })}
                       >
-                        Auto
+                        System
                       </button>
                     </div>
                   </div>
