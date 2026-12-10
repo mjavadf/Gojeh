@@ -8,6 +8,7 @@ src/Gojeh.Host/bin/
 src/Gojeh.Host/obj/
 dist/
 release/
+winget/manifests/
 
 # Editor / OS
 .vs/

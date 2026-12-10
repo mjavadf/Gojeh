@@ -28,6 +28,7 @@ internal sealed class MainForm : Form
     private readonly MediaControlService _media = new();
     private readonly UpdateService _updater = new();
     private readonly TaskbarProgress _taskbarProgress = new();
+    private readonly NotificationService _notifications;
     private readonly WebView2 _webView = new();
 
     private GojehSettings _settings;
@@ -39,6 +40,7 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
+        _notifications = new NotificationService(BringToFrontFromExternal);
         _settings = _storage.LoadSettings();
         _settings.LaunchAtStartup = StartupManager.IsEnabled();
         _layout = _storage.LoadWindowLayout();
@@ -436,7 +438,15 @@ internal sealed class MainForm : Form
                     var note = envelope.Payload.Deserialize<NotifyPayload>(BridgeJson.Options);
                     if (note is not null)
                     {
-                        _tray.ShowNotification(note.Title, note.Body);
+                        bool shown = _notifications.TryShowToast(
+                            note.Title,
+                            note.Body,
+                            note.Phase,
+                            note.Silent);
+                        if (!shown)
+                        {
+                            _tray.ShowNotification(note.Title, note.Body);
+                        }
                     }
                     break;
                 }

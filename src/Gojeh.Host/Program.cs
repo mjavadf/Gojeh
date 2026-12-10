@@ -12,14 +12,18 @@ internal static class Program
     {
         // Must run first to handle Velopack install / update / uninstall hooks cleanly
         VelopackApp.Build()
-            .OnBeforeUninstallFastCallback(_ => StartupManager.SetEnabled(false))
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                StartupManager.SetEnabled(false);
+                NotificationService.UnregisterAppId();
+            })
             .Run();
 
         // Decouple running window from Velopack's static shortcut icon so Windows 11 taskbar
-        // obeys live WM_SETICON updates (phase color + clockwise progress ring)
+        // obeys live WM_SETICON updates AND toast notifications display cleanly as "Gojeh"
         try
         {
-            NativeMethods.SetCurrentProcessExplicitAppUserModelID("mjavadf.Gojeh.Live");
+            NativeMethods.SetCurrentProcessExplicitAppUserModelID(NotificationService.AppId);
         }
         catch
         {

@@ -13,9 +13,9 @@
     <Authors>Gojeh</Authors>
     <Product>Gojeh Pomodoro</Product>
     <Description>A lightweight, chic Pomodoro timer for Windows with Spotify sync and live taskbar progress.</Description>
-    <Version>1.0.1</Version>
-    <AssemblyVersion>1.0.1.0</AssemblyVersion>
-    <FileVersion>1.0.1.0</FileVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
     <ApplicationIcon>assets\gojeh.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
   </PropertyGroup>

@@ -82,7 +82,7 @@ export const App: React.FC = () => {
             : nextPhase === 'longBreak'
               ? 'Great streak — enjoy a long break.'
               : 'Take a quick breather.';
-        hostBridge.notify(title, body);
+        hostBridge.notify(title, body, nextPhase, currentSettings.soundEnabled);
       }
     },
     [],

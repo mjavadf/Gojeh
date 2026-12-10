@@ -167,9 +167,9 @@ class HostBridge {
     this.post('tray:update', payload);
   }
 
-  public notify(title: string, body: string): void {
+  public notify(title: string, body: string, phase: Phase = 'focus', silent = true): void {
     if (this.isNativeHost) {
-      this.post('notify:show', { title, body });
+      this.post('notify:show', { title, body, phase, silent });
     } else if ('Notification' in window && Notification.permission === 'granted') {
       new Notification(title, { body });
     }

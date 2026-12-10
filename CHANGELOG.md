@@ -2,6 +2,12 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.0.2] - 2026-12-10
+
+### Fixed & Improved
+- **Native Windows 11 Toast Notifications** — upgraded from `ShowBalloonTip` to WinRT `ToastNotificationManager` with crisp phase-colored Gojeh icons (`Focus` coral, `Short Break` mint, `Long Break` indigo) and click-to-focus window activation.
+- **Clean Notification App Name** — registered the `Gojeh` AppUserModelID in HKCU (cleaned up on uninstall) so Windows notifications show `[🍅] Gojeh` instead of a raw ID string.
+
 ## [1.0.1] - 2026-12-10
 
 ### Added

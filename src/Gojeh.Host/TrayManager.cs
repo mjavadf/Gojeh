@@ -198,10 +198,6 @@ internal sealed class TrayManager : IDisposable
         _notifyIcon.ShowBalloonTip(4000);
     }
 
-    /// <summary>
-    /// Renders Gojeh's flat 2D squircle + tomato + live progress arc matching gojeh.ico,
-    /// dynamically tinted by phase and swept by time remaining.
-    /// </summary>
     private static Icon CreateDynamicSquircleIcon(
         Color accentColor,
         Color leafColor,
@@ -209,7 +205,38 @@ internal sealed class TrayManager : IDisposable
         bool isPaused,
         int size)
     {
-        using var bmp = new Bitmap(size, size);
+        using var bmp = RenderSquircleBitmap(accentColor, leafColor, remainingFraction, isPaused, size);
+        var hIcon = bmp.GetHicon();
+        try
+        {
+            using var temp = Icon.FromHandle(hIcon);
+            return (Icon)temp.Clone();
+        }
+        finally
+        {
+            NativeMethods.DestroyIcon(hIcon);
+        }
+    }
+
+    internal static (Color Accent, Color Leaf) GetPhaseColors(string phase) => phase switch
+    {
+        "shortBreak" => (Color.FromArgb(52, 211, 153), Color.FromArgb(187, 247, 208)),
+        "longBreak" => (Color.FromArgb(129, 140, 248), Color.FromArgb(52, 211, 153)),
+        _ => (Color.FromArgb(255, 93, 71), Color.FromArgb(52, 211, 153)),
+    };
+
+    /// <summary>
+    /// Renders Gojeh's flat 2D squircle + tomato + live progress arc matching gojeh.ico.
+    /// Shared by Taskbar/Tray icons and Windows Toast notification icons.
+    /// </summary>
+    internal static Bitmap RenderSquircleBitmap(
+        Color accentColor,
+        Color leafColor,
+        float remainingFraction,
+        bool isPaused,
+        int size)
+    {
+        var bmp = new Bitmap(size, size);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -320,16 +347,7 @@ internal sealed class TrayManager : IDisposable
             g.DrawPath(borderPen, squirclePath);
         }
 
-        var hIcon = bmp.GetHicon();
-        try
-        {
-            using var temp = Icon.FromHandle(hIcon);
-            return (Icon)temp.Clone();
-        }
-        finally
-        {
-            NativeMethods.DestroyIcon(hIcon);
-        }
+        return bmp;
     }
 
     private static GraphicsPath CreateRoundedRectPath(float x, float y, float w, float h, float r)

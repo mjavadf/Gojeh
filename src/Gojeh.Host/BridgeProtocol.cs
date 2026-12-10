@@ -93,6 +93,8 @@ internal sealed class NotifyPayload
 {
     public string Title { get; set; } = "Gojeh";
     public string Body { get; set; } = string.Empty;
+    public string Phase { get; set; } = "focus";
+    public bool Silent { get; set; } = true;
 }
 
 internal sealed class ModePayload
