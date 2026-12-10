@@ -200,6 +200,10 @@ class HostBridge {
     this.post('update:openRelease', {});
   }
 
+  public syncResolvedTheme(isLight: boolean): void {
+    this.post('theme:resolved', { isLight });
+  }
+
   private post(type: string, payload: unknown): void {
     const webview = (window as WebViewWindow).chrome?.webview;
     if (!webview) return;

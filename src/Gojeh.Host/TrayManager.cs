@@ -190,6 +190,24 @@ internal sealed class TrayManager : IDisposable
         _pinItem.Checked = isAlwaysOnTop;
     }
 
+    public void SetTheme(bool isLight)
+    {
+        if (isLight)
+        {
+            _menu.Renderer = new LightMenuRenderer();
+            _menu.BackColor = Color.FromArgb(249, 249, 252);
+            _menu.ForeColor = Color.FromArgb(24, 25, 34);
+            _statusItem.ForeColor = Color.FromArgb(100, 104, 122);
+        }
+        else
+        {
+            _menu.Renderer = new DarkMenuRenderer();
+            _menu.BackColor = Color.FromArgb(24, 25, 32);
+            _menu.ForeColor = Color.FromArgb(242, 242, 246);
+            _statusItem.ForeColor = Color.FromArgb(156, 158, 174);
+        }
+    }
+
     public void ShowNotification(string title, string body)
     {
         _notifyIcon.BalloonTipTitle = title;
@@ -395,5 +413,31 @@ internal sealed class TrayManager : IDisposable
         public override Color ImageMarginGradientBegin => Color.FromArgb(24, 25, 32);
         public override Color ImageMarginGradientMiddle => Color.FromArgb(24, 25, 32);
         public override Color ImageMarginGradientEnd => Color.FromArgb(24, 25, 32);
+    }
+
+    private sealed class LightMenuRenderer : ToolStripProfessionalRenderer
+    {
+        public LightMenuRenderer() : base(new LightColorTable()) { }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item.Enabled
+                ? Color.FromArgb(24, 25, 34)
+                : Color.FromArgb(110, 114, 132);
+            base.OnRenderItemText(e);
+        }
+    }
+
+    private sealed class LightColorTable : ProfessionalColorTable
+    {
+        public override Color MenuBorder => Color.FromArgb(218, 220, 228);
+        public override Color MenuItemBorder => Color.Transparent;
+        public override Color MenuItemSelected => Color.FromArgb(236, 238, 245);
+        public override Color ToolStripDropDownBackground => Color.FromArgb(249, 249, 252);
+        public override Color SeparatorDark => Color.FromArgb(228, 230, 238);
+        public override Color SeparatorLight => Color.FromArgb(228, 230, 238);
+        public override Color ImageMarginGradientBegin => Color.FromArgb(249, 249, 252);
+        public override Color ImageMarginGradientMiddle => Color.FromArgb(249, 249, 252);
+        public override Color ImageMarginGradientEnd => Color.FromArgb(249, 249, 252);
     }
 }

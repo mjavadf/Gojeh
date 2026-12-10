@@ -6,6 +6,12 @@ export type MediaTarget = 'spotify' | 'any';
 
 export type BackgroundMode = 'phase' | 'blurredCover' | 'coverColor';
 
+export type PillBackgroundMode = 'match' | BackgroundMode;
+
+export type ThemeMode = 'dark' | 'light' | 'system';
+
+export type PillThemeMode = 'match' | ThemeMode;
+
 export type ChimePreset = 'triad' | 'bell' | 'marimba' | 'minimal' | 'custom';
 
 export interface MediaStatus {
@@ -47,6 +53,11 @@ export interface GojehSettings {
   mediaAutoControl: boolean;
   mediaTarget: MediaTarget;
   backgroundMode: BackgroundMode;
+  theme: ThemeMode;
+  pillTheme: PillThemeMode;
+  pillBackgroundMode: PillBackgroundMode;
+  cardBorderRadius: number;
+  pillBorderRadius: number;
   showNowPlaying: boolean;
   nowPlayingCollapsed: boolean;
   autoCheckUpdates: boolean;
@@ -92,6 +103,11 @@ export const DEFAULT_SETTINGS: GojehSettings = {
   mediaAutoControl: true,
   mediaTarget: 'spotify',
   backgroundMode: 'phase',
+  theme: 'dark',
+  pillTheme: 'match',
+  pillBackgroundMode: 'match',
+  cardBorderRadius: 8,
+  pillBorderRadius: 16,
   showNowPlaying: true,
   nowPlayingCollapsed: false,
   autoCheckUpdates: true,
@@ -108,6 +124,11 @@ export const PHASE_META: Record<
     tintTop: string;
     tintBottom: string;
     surface: string;
+    lightAccent: string;
+    lightGlow: string;
+    lightTintTop: string;
+    lightTintBottom: string;
+    lightSurface: string;
   }
 > = {
   focus: {
@@ -118,6 +139,11 @@ export const PHASE_META: Record<
     tintTop: 'rgba(235, 58, 42, 0.25)',
     tintBottom: 'rgba(165, 24, 34, 0.16)',
     surface: '#150d10',
+    lightAccent: '#e84935',
+    lightGlow: 'rgba(232, 73, 53, 0.24)',
+    lightTintTop: 'rgba(255, 115, 92, 0.26)',
+    lightTintBottom: 'rgba(255, 168, 150, 0.22)',
+    lightSurface: '#fdf4f2',
   },
   shortBreak: {
     label: 'Short Break',
@@ -127,6 +153,11 @@ export const PHASE_META: Record<
     tintTop: 'rgba(34, 197, 138, 0.22)',
     tintBottom: 'rgba(14, 122, 92, 0.14)',
     surface: '#0c1512',
+    lightAccent: '#10b981',
+    lightGlow: 'rgba(16, 185, 129, 0.22)',
+    lightTintTop: 'rgba(52, 211, 153, 0.24)',
+    lightTintBottom: 'rgba(110, 231, 183, 0.20)',
+    lightSurface: '#f1fbf7',
   },
   longBreak: {
     label: 'Long Break',
@@ -136,6 +167,11 @@ export const PHASE_META: Record<
     tintTop: 'rgba(108, 118, 246, 0.24)',
     tintBottom: 'rgba(67, 56, 180, 0.16)',
     surface: '#0e101a',
+    lightAccent: '#6366f1',
+    lightGlow: 'rgba(99, 102, 241, 0.24)',
+    lightTintTop: 'rgba(129, 140, 248, 0.26)',
+    lightTintBottom: 'rgba(165, 180, 252, 0.22)',
+    lightSurface: '#f3f4fe',
   },
 };
 

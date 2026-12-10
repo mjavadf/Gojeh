@@ -46,8 +46,10 @@ Windows' built-in timer feels clunky, while most polished Pomodoro apps are eith
 ## ✨ Features
 
 ### Design & Flow
+- **Dark, Light & System Themes (`T`)** — Switch between obsidian dark glass, porcelain light glass, or automatic Windows System theme — with matching native DWM chrome and tray menu.
+- **Independent App Card & Mini Pill Look** — Customize theme, backdrop, and corner radius (`Sharp` to `Capsule`) separately for the main card and the floating Mini Pill.
 - **Phase-Tinted Atmosphere & Heartbeat** — Distinct mood hues for **Focus** (warm coral), **Short Break** (sage mint), and **Long Break** (twilight indigo) with a gentle, non-distracting breathing pulse while running.
-- **Always-on-Top Mini Pill (`M`)** — Collapses into a tiny floating corner widget that remembers its own screen coordinates and size separately from the full card.
+- **Always-on-Top Mini Pill (`M`)** — Collapses into a tiny floating corner/taskbar widget that stays above the Windows taskbar without stealing focus and remembers its own screen coordinates and size separately from the full card.
 - **Fluid, Collision-Free Resizing** — Drag any edge or corner; container-aware typography and SVG geometry scale cleanly at every size.
 - **Right-Click Inline Time Edit** — Right-click the `MM:SS` readout (Card or Mini Pill) to type minutes (`40`, `1.5`) or exact `MM:SS` (`12:30`) — saved automatically.
 
@@ -90,6 +92,7 @@ Download the latest version from **[GitHub Releases](https://github.com/mjavadf/
 | In-app | `R` / `S` | Reset / Skip phase |
 | In-app | `M` | Toggle Mini Pill / Full Card |
 | In-app | `P` | Toggle Always on Top |
+| In-app | `T` | Toggle Dark / Light theme |
 | In-app | `,` | Open / Close Settings |
 | In-app | `Esc` | Close Settings or hide to tray |
 | In-app | **Right-click `MM:SS`** | Edit duration inline (persisted) |

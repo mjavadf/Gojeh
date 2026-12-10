@@ -1,5 +1,5 @@
 import React from 'react';
-import { CloseIcon, HideIcon, MiniModeIcon, PinIcon, SettingsIcon, TomatoMark } from './Icons';
+import { CloseIcon, MiniModeIcon, PinIcon, SettingsIcon, TomatoMark } from './Icons';
 
 interface TitleBarProps {
   alwaysOnTop: boolean;
@@ -9,7 +9,6 @@ interface TitleBarProps {
   onEnterMiniMode: () => void;
   onToggleSettings: () => void;
   onHideToTray: () => void;
-  onQuit: () => void;
 }
 
 export const TitleBar: React.FC<TitleBarProps> = ({
@@ -20,7 +19,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onEnterMiniMode,
   onToggleSettings,
   onHideToTray,
-  onQuit,
 }) => {
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -74,17 +72,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           className="icon-btn"
           onClick={onHideToTray}
           title="Hide to system tray (Esc)"
-          aria-label="Hide to tray"
-        >
-          <HideIcon size={14} />
-        </button>
-
-        <button
-          type="button"
-          className="icon-btn icon-btn-quit"
-          onClick={onQuit}
-          title="Quit Gojeh"
-          aria-label="Quit Gojeh"
+          aria-label="Hide to system tray"
         >
           <CloseIcon size={14} />
         </button>

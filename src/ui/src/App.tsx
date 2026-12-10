@@ -33,6 +33,11 @@ export const App: React.FC = () => {
   const [mode, setMode] = useState<WindowMode>('card');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [systemPrefersLight, setSystemPrefersLight] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(prefers-color-scheme: light)').matches
+      : false,
+  );
   const [mediaStatus, setMediaStatus] = useState<MediaStatus | null>(null);
   const [customChimeDataUrl, setCustomChimeDataUrl] = useState<string | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
@@ -273,6 +278,30 @@ export const App: React.FC = () => {
     settings.mediaTarget,
   ]);
 
+  const cardIsLight =
+    settings.theme === 'light' || (settings.theme === 'system' && systemPrefersLight);
+  const pillIsLight =
+    settings.pillTheme === 'match'
+      ? cardIsLight
+      : settings.pillTheme === 'system'
+        ? systemPrefersLight
+        : settings.pillTheme === 'light';
+  const isLightTheme = mode === 'mini' ? pillIsLight : cardIsLight;
+
+  // Follow Windows OS Light/Dark preference when theme is set to 'system'
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = (ev: MediaQueryListEvent) => setSystemPrefersLight(ev.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Sync resolved theme to document root + native Windows DWM chrome & tray menu
+  useEffect(() => {
+    document.documentElement.dataset.theme = isLightTheme ? 'light' : 'dark';
+    hostBridge.syncResolvedTheme(isLightTheme);
+  }, [isLightTheme]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -300,6 +329,13 @@ export const App: React.FC = () => {
       } else if (e.key === 'p' || e.key === 'P') {
         e.preventDefault();
         updateSettings({ alwaysOnTop: !settingsRef.current.alwaysOnTop });
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        if (mode === 'mini') {
+          updateSettings({ pillTheme: isLightTheme ? 'dark' : 'light' });
+        } else {
+          updateSettings({ theme: isLightTheme ? 'dark' : 'light' });
+        }
       } else if (e.key === ',') {
         e.preventDefault();
         if (mode === 'card') {
@@ -317,32 +353,64 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, onboardingOpen, settingsOpen, switchMode, toggleTimer, updateSettings]);
+  }, [isLightTheme, mode, onboardingOpen, settingsOpen, switchMode, toggleTimer, updateSettings]);
 
   const phaseMeta = PHASE_META[snapshot.phase];
   const isRunning = snapshot.status === 'running';
 
+  const activeBackgroundMode =
+    mode === 'mini'
+      ? settings.pillBackgroundMode === 'match'
+        ? settings.backgroundMode
+        : settings.pillBackgroundMode
+      : settings.backgroundMode;
+
   const hasCoverThumb = Boolean(mediaStatus?.detected && mediaStatus.thumbnailDataUrl);
-  const useBlurredCover = settings.backgroundMode === 'blurredCover' && hasCoverThumb;
+  const useBlurredCover = activeBackgroundMode === 'blurredCover' && hasCoverThumb;
   const useCoverColor =
-    settings.backgroundMode === 'coverColor' && Boolean(mediaStatus?.detected && mediaStatus.coverRgb);
+    activeBackgroundMode === 'coverColor' &&
+    Boolean(mediaStatus?.detected && mediaStatus.coverRgb);
+
+  const activeRadius =
+    mode === 'mini'
+      ? Math.max(0, Math.min(28, settings.pillBorderRadius ?? 16))
+      : Math.max(0, Math.min(28, settings.cardBorderRadius ?? 8));
+  const hasCustomRadius = activeRadius >= 10;
 
   const coverRgb = mediaStatus?.coverRgb;
   const rootStyle = {
-    '--accent': phaseMeta.accent,
-    '--accent-glow': useCoverColor && coverRgb ? `rgba(${coverRgb}, 0.42)` : phaseMeta.glow,
-    '--tint-top': useCoverColor && coverRgb ? `rgba(${coverRgb}, 0.34)` : phaseMeta.tintTop,
-    '--tint-bottom': useCoverColor && coverRgb ? `rgba(${coverRgb}, 0.18)` : phaseMeta.tintBottom,
+    '--win-radius': `${activeRadius}px`,
+    '--accent': isLightTheme ? phaseMeta.lightAccent : phaseMeta.accent,
+    '--accent-glow':
+      useCoverColor && coverRgb
+        ? `rgba(${coverRgb}, ${isLightTheme ? 0.28 : 0.42})`
+        : isLightTheme
+          ? phaseMeta.lightGlow
+          : phaseMeta.glow,
+    '--tint-top':
+      useCoverColor && coverRgb
+        ? `rgba(${coverRgb}, ${isLightTheme ? 0.26 : 0.34})`
+        : isLightTheme
+          ? phaseMeta.lightTintTop
+          : phaseMeta.tintTop,
+    '--tint-bottom':
+      useCoverColor && coverRgb
+        ? `rgba(${coverRgb}, ${isLightTheme ? 0.18 : 0.18})`
+        : isLightTheme
+          ? phaseMeta.lightTintBottom
+          : phaseMeta.tintBottom,
     '--surface':
       useCoverColor && coverRgb
-        ? `color-mix(in srgb, rgb(${coverRgb}) 16%, #0f1015)`
-        : phaseMeta.surface,
+        ? `color-mix(in srgb, rgb(${coverRgb}) ${isLightTheme ? '12%' : '16%'}, ${isLightTheme ? '#f7f7fa' : '#0f1015'})`
+        : isLightTheme
+          ? phaseMeta.lightSurface
+          : phaseMeta.surface,
   } as React.CSSProperties;
 
   if (mode === 'mini') {
     return (
       <main
-        className={`app-root mode-mini ${useBlurredCover ? 'has-blurred-cover' : ''}`}
+        className={`app-root mode-mini ${useBlurredCover ? 'has-blurred-cover' : ''} ${hasCustomRadius ? 'has-custom-radius' : ''}`}
         style={rootStyle}
       >
         {useBlurredCover && mediaStatus?.thumbnailDataUrl && (
@@ -370,7 +438,7 @@ export const App: React.FC = () => {
 
   return (
     <main
-      className={`app-root mode-card ${useBlurredCover ? 'has-blurred-cover' : ''}`}
+      className={`app-root mode-card ${useBlurredCover ? 'has-blurred-cover' : ''} ${hasCustomRadius ? 'has-custom-radius' : ''}`}
       style={rootStyle}
     >
       {useBlurredCover && mediaStatus?.thumbnailDataUrl && (
@@ -394,7 +462,6 @@ export const App: React.FC = () => {
         onEnterMiniMode={() => switchMode('mini')}
         onToggleSettings={() => setSettingsOpen((v) => !v)}
         onHideToTray={() => hostBridge.hideToTray()}
-        onQuit={() => hostBridge.quitApp()}
       />
 
       <section className="card-body">

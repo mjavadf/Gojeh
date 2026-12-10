@@ -206,8 +206,32 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
           {step === 1 && (
             <>
               <div className="wizard-heading">
-                <h2>Pick Your Backdrop</h2>
+                <h2>Theme &amp; Backdrop</h2>
                 <p>Preview updates live behind this card.</p>
+              </div>
+
+              <div className="segmented segmented-full">
+                <button
+                  type="button"
+                  className={settings.theme === 'dark' ? 'is-active' : ''}
+                  onClick={() => onChange({ theme: 'dark' })}
+                >
+                  Dark
+                </button>
+                <button
+                  type="button"
+                  className={settings.theme === 'light' ? 'is-active' : ''}
+                  onClick={() => onChange({ theme: 'light' })}
+                >
+                  Light
+                </button>
+                <button
+                  type="button"
+                  className={settings.theme === 'system' ? 'is-active' : ''}
+                  onClick={() => onChange({ theme: 'system' })}
+                >
+                  System
+                </button>
               </div>
 
               <div className="backdrop-cards">

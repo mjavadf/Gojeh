@@ -23,6 +23,12 @@ internal static class NativeMethods
     public const int WS_MINIMIZEBOX = 0x00020000;
     public const int WS_THICKFRAME = 0x00040000;
 
+    public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
+    public const uint SWP_NOACTIVATE = 0x0010;
+    public const uint GW_HWNDPREV = 3;
+
     public const uint MOD_ALT = 0x0001;
     public const uint MOD_CONTROL = 0x0002;
     public const uint MOD_NOREPEAT = 0x4000;
@@ -31,7 +37,9 @@ internal static class NativeMethods
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWA_BORDER_COLOR = 34;
 
+    public const int DWMWCP_DONOTROUND = 1;
     public const int DWMWCP_ROUND = 2;
+    public const int DWMWCP_ROUNDSMALL = 3;
 
     [DllImport("user32.dll")]
     public static extern bool ReleaseCapture();
@@ -58,18 +66,58 @@ internal static class NativeMethods
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
-    public static void ApplyModernWindowChrome(IntPtr hwnd)
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SetWindowPos(
+        IntPtr hWnd,
+        IntPtr hWndInsertAfter,
+        int x,
+        int y,
+        int cx,
+        int cy,
+        uint uFlags);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+    public static bool IsTaskbarAboveWindow(IntPtr hwnd)
+    {
+        var sb = new System.Text.StringBuilder(64);
+        IntPtr cur = GetWindow(hwnd, GW_HWNDPREV);
+        int guard = 0;
+        while (cur != IntPtr.Zero && guard++ < 64)
+        {
+            sb.Clear();
+            if (GetClassName(cur, sb, sb.Capacity) > 0)
+            {
+                var cls = sb.ToString();
+                if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd")
+                {
+                    return true;
+                }
+            }
+            cur = GetWindow(cur, GW_HWNDPREV);
+        }
+        return false;
+    }
+
+    public static void ApplyModernWindowChrome(
+        IntPtr hwnd,
+        bool isLight = false,
+        int cornerPreference = DWMWCP_ROUND)
     {
         try
         {
-            int dark = 1;
+            int dark = isLight ? 0 : 1;
             DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
 
-            int cornerPref = DWMWCP_ROUND;
+            int cornerPref = cornerPreference;
             DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
-            // Subtle dark slate hairline border (COLORREF is 0x00BBGGRR)
-            int borderColor = 0x00332C2A;
+            // Subtle hairline border (COLORREF is 0x00BBGGRR): cool soft gray in light mode, dark slate in dark mode
+            int borderColor = isLight ? 0x00E4DBD8 : 0x00332C2A;
             DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
         }
         catch

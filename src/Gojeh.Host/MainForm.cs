@@ -13,10 +13,10 @@ internal sealed class MainForm : Form
     private const int CardMaxLogicalWidth = 720;
     private const int CardMaxLogicalHeight = 880;
 
-    private const int MiniLogicalWidth = 198;
-    private const int MiniLogicalHeight = 54;
-    private const int MiniMinLogicalWidth = 172;
-    private const int MiniMinLogicalHeight = 44;
+    private const int MiniLogicalWidth = 196;
+    private const int MiniLogicalHeight = 46;
+    private const int MiniMinLogicalWidth = 168;
+    private const int MiniMinLogicalHeight = 36;
     private const int MiniMaxLogicalWidth = 380;
     private const int MiniMaxLogicalHeight = 92;
 
@@ -29,11 +29,13 @@ internal sealed class MainForm : Form
     private readonly UpdateService _updater = new();
     private readonly TaskbarProgress _taskbarProgress = new();
     private readonly NotificationService _notifications;
+    private readonly System.Windows.Forms.Timer _miniTopmostTimer = new();
     private readonly WebView2 _webView = new();
 
     private GojehSettings _settings;
     private WindowLayout _layout;
     private string _mode = "card";
+    private bool _isLightTheme;
     private bool _isQuitting;
     private bool _isInitialized;
     private bool _isApplyingLayout;
@@ -45,29 +47,42 @@ internal sealed class MainForm : Form
         _settings.LaunchAtStartup = StartupManager.IsEnabled();
         _layout = _storage.LoadWindowLayout();
 
+        _isLightTheme = ResolveInitialLightTheme(_settings.Theme);
+        var initialBg = _isLightTheme ? Color.FromArgb(247, 247, 250) : Color.FromArgb(15, 16, 21);
+
         Text = "Gojeh";
         Icon = _tray.CreateAppWindowIcon();
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
-        BackColor = Color.FromArgb(15, 16, 21);
+        BackColor = initialBg;
         ShowInTaskbar = true;
         TopMost = _settings.AlwaysOnTop;
 
         ApplyModeBounds("card");
 
         _webView.Dock = DockStyle.Fill;
-        _webView.DefaultBackgroundColor = Color.FromArgb(15, 16, 21);
+        _webView.DefaultBackgroundColor = initialBg;
         Controls.Add(_webView);
 
         WireTrayEvents();
+        _tray.SetTheme(_isLightTheme);
         _media.StatusChanged += OnMediaStatusChanged;
         _updater.StateChanged += OnUpdateStateChanged;
 
         Load += async (_, _) => await InitializeWebViewAsync();
         Move += (_, _) => PersistCurrentBounds();
         ResizeEnd += (_, _) => PersistCurrentBounds();
-        VisibleChanged += (_, _) => UpdateWebViewMemoryTarget();
+        SizeChanged += (_, _) => ApplyWindowCornerRadius();
+        Deactivate += (_, _) => EnsureMiniAboveTaskbar();
+        VisibleChanged += (_, _) =>
+        {
+            UpdateWebViewMemoryTarget();
+            UpdateMiniTopmostTimer();
+        };
         FormClosing += OnFormClosing;
+
+        _miniTopmostTimer.Interval = 450;
+        _miniTopmostTimer.Tick += (_, _) => EnsureMiniAboveTaskbar();
     }
 
     protected override CreateParams CreateParams
@@ -86,7 +101,7 @@ internal sealed class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        NativeMethods.ApplyModernWindowChrome(Handle);
+        ApplyWindowCornerRadius();
 
         // Global hotkeys: Ctrl+Alt+P (Start/Pause), Ctrl+Alt+G (Show/Hide)
         NativeMethods.RegisterHotKey(
@@ -392,6 +407,7 @@ internal sealed class MainForm : Form
                         }
                         TopMost = _mode == "mini" || _settings.AlwaysOnTop;
                         _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop);
+                        ApplyWindowCornerRadius();
                     }
                     break;
                 }
@@ -497,6 +513,16 @@ internal sealed class MainForm : Form
                 case "update:openRelease":
                     UpdateService.OpenReleasePage(_updater.CurrentState.ReleaseUrl);
                     break;
+
+                case "theme:resolved":
+                {
+                    var payload = envelope.Payload.Deserialize<ThemeResolvedPayload>(BridgeJson.Options);
+                    if (payload is not null)
+                    {
+                        ApplyResolvedTheme(payload.IsLight);
+                    }
+                    break;
+                }
             }
         }
         catch
@@ -673,8 +699,124 @@ internal sealed class MainForm : Form
 
         TopMost = _mode == "mini" || _settings.AlwaysOnTop;
         ApplyModeBounds(_mode);
-        NativeMethods.ApplyModernWindowChrome(Handle);
+        ApplyWindowCornerRadius();
         _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop);
+        UpdateMiniTopmostTimer();
+        EnsureMiniAboveTaskbar();
+    }
+
+    private void ApplyWindowCornerRadius()
+    {
+        if (!IsHandleCreated || IsDisposed || Width <= 0 || Height <= 0) return;
+
+        int logicalRadius = _mode == "mini"
+            ? Math.Clamp(_settings.PillBorderRadius, 0, 28)
+            : Math.Clamp(_settings.CardBorderRadius, 0, 28);
+
+        if (logicalRadius <= 9)
+        {
+            // Use native Windows 11 DWM anti-aliased rounding & shadow for 0 / small / standard radii
+            if (Region is not null)
+            {
+                var old = Region;
+                Region = null;
+                old.Dispose();
+            }
+
+            int pref = logicalRadius == 0
+                ? NativeMethods.DWMWCP_DONOTROUND
+                : logicalRadius <= 5
+                    ? NativeMethods.DWMWCP_ROUNDSMALL
+                    : NativeMethods.DWMWCP_ROUND;
+
+            NativeMethods.ApplyModernWindowChrome(Handle, _isLightTheme, pref);
+            return;
+        }
+
+        // Custom larger radius (10..28 logical px, including full capsule pill)
+        NativeMethods.ApplyModernWindowChrome(Handle, _isLightTheme, NativeMethods.DWMWCP_DONOTROUND);
+
+        float scale = DeviceDpi / 96f;
+        float maxR = Math.Min(Width, Height) / 2f;
+        float r = Math.Min(logicalRadius * scale, maxR);
+        float d = r * 2f;
+
+        using var path = new System.Drawing.Drawing2D.GraphicsPath();
+        path.AddArc(0, 0, d, d, 180, 90);
+        path.AddArc(Width - d, 0, d, d, 270, 90);
+        path.AddArc(Width - d, Height - d, d, d, 0, 90);
+        path.AddArc(0, Height - d, d, d, 90, 90);
+        path.CloseFigure();
+
+        var prev = Region;
+        Region = new Region(path);
+        prev?.Dispose();
+    }
+
+    private void UpdateMiniTopmostTimer()
+    {
+        bool shouldRun = _mode == "mini" && Visible && !IsDisposed;
+        if (shouldRun && !_miniTopmostTimer.Enabled)
+        {
+            _miniTopmostTimer.Start();
+        }
+        else if (!shouldRun && _miniTopmostTimer.Enabled)
+        {
+            _miniTopmostTimer.Stop();
+        }
+    }
+
+    private void EnsureMiniAboveTaskbar()
+    {
+        if (_mode != "mini" || !Visible || IsDisposed || !IsHandleCreated) return;
+        if (NativeMethods.IsTaskbarAboveWindow(Handle))
+        {
+            NativeMethods.SetWindowPos(
+                Handle,
+                NativeMethods.HWND_TOPMOST,
+                0,
+                0,
+                0,
+                0,
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+        }
+    }
+
+    private void ApplyResolvedTheme(bool isLight)
+    {
+        if (_isLightTheme == isLight) return;
+        _isLightTheme = isLight;
+
+        var bg = isLight ? Color.FromArgb(247, 247, 250) : Color.FromArgb(15, 16, 21);
+        BackColor = bg;
+        _webView.DefaultBackgroundColor = bg;
+        if (IsHandleCreated)
+        {
+            ApplyWindowCornerRadius();
+        }
+        _tray.SetTheme(isLight);
+    }
+
+    private static bool ResolveInitialLightTheme(string? themeSetting)
+    {
+        if (string.Equals(themeSetting, "light", StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(themeSetting, "dark", StringComparison.OrdinalIgnoreCase)) return false;
+
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                writable: false);
+            if (key?.GetValue("AppsUseLightTheme") is int val)
+            {
+                return val != 0;
+            }
+        }
+        catch
+        {
+            // Fallback to dark
+        }
+        return false;
     }
 
     private void ApplyModeBounds(string mode)
@@ -748,11 +890,11 @@ internal sealed class MainForm : Form
                 area.Top + (area.Height - Height) / 2);
         }
 
-        // Clamp onto a visible screen working area so window is never lost off-monitor
+        // Clamp onto a visible screen area (Mini Pill allows docking over the taskbar via Bounds)
         var screen = Screen.FromPoint(target);
-        var wa = screen.WorkingArea;
-        int clampedX = Math.Clamp(target.X, wa.Left, Math.Max(wa.Left, wa.Right - Width));
-        int clampedY = Math.Clamp(target.Y, wa.Top, Math.Max(wa.Top, wa.Bottom - Height));
+        var bounds = mode == "mini" ? screen.Bounds : screen.WorkingArea;
+        int clampedX = Math.Clamp(target.X, bounds.Left, Math.Max(bounds.Left, bounds.Right - Width));
+        int clampedY = Math.Clamp(target.Y, bounds.Top, Math.Max(bounds.Top, bounds.Bottom - Height));
         Location = new Point(clampedX, clampedY);
     }
 
@@ -815,6 +957,8 @@ internal sealed class MainForm : Form
         }
 
         PersistCurrentBounds();
+        _miniTopmostTimer.Stop();
+        _miniTopmostTimer.Dispose();
         _media.StatusChanged -= OnMediaStatusChanged;
         _media.Dispose();
         _updater.StateChanged -= OnUpdateStateChanged;

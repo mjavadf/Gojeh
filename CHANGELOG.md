@@ -2,6 +2,17 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Light & System Themes** — chic porcelain-glass Light theme and automatic Windows System theme sync (with matching native Windows 11 DWM border, tray menu theme, and `T` quick-toggle shortcut).
+- **4-Tab Settings Drawer** — organized into clean **Timer**, **Look**, **Music**, and **System** tabs with minimal scrolling.
+- **Independent App Card & Mini Pill Styling** — customize Theme, Background style (`Phase` / `Blur Cover` / `Cover Color`), and Corner Radius (`0–28px` / full `Capsule`) separately for the App Card and Mini Pill.
+
+### Improved & Fixed
+- **Mini Pill Stays Above the Windows Taskbar** — re-asserts topmost Z-order without stealing focus and supports docking/remembering coordinates right over the taskbar.
+- **Cleaner Title Bar** — removed redundant minimize button; `×` hides cleanly to the system tray (Quit remains in **Settings → System** and the tray menu).
+
 ## [1.0.2] - 2026-12-10
 
 ### Fixed & Improved
