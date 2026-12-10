@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version without leading v (e.g. 1.0.1)"
+        description: "Release version without leading v (e.g. 1.1.0)"
         required: true
-        default: "1.0.1"
+        default: "1.1.0"
 
 permissions:
   contents: write
@@ -52,24 +52,40 @@ jobs:
         shell: pwsh
         run: .\release.ps1 -Version "${{ steps.meta.outputs.version }}" -DownloadPreviousForDelta
 
+      - name: Build Release Notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $changelog = Get-Content -Path "CHANGELOG.md" -Raw -Encoding utf8
+          $pattern = "(?ms)^## \[$([regex]::Escape($ver))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          $match = [regex]::Match($changelog, $pattern)
+          $section = if ($match.Success) { $match.Groups[1].Value.Trim() } else { "Release v$ver." }
+
+          $notes = @(
+            $section,
+            "",
+            "---",
+            "",
+            "### Downloads",
+            "",
+            "| File | Recommended For |",
+            "| :--- | :--- |",
+            "| **``Gojeh-win.msi``** *(Recommended)* | Interactive Windows Installer wizard (Start Menu & Desktop shortcuts + in-app delta updates). |",
+            "| **``Gojeh-win-Portable.zip``** | Portable standalone build — unzip and run anywhere, no .NET install needed. |",
+            "| **``Gojeh-v$ver-win-x64-lite.zip``** | Smallest portable download (~7 MB) — requires [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). |",
+            "",
+            "> **Note on Windows SmartScreen:** Because Gojeh is an unsigned open-source app, click **More info → Run anyway** on first launch, or verify downloads against ``SHA256SUMS.txt``."
+          ) -join "`n"
+
+          Set-Content -Path "release/release-notes.md" -Value $notes -Encoding utf8
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Gojeh ${{ steps.meta.outputs.tag }}
+          body_path: release/release-notes.md
           generate_release_notes: true
-          body: |
-            ### Downloads
-
-            | File | Recommended For |
-            | :--- | :--- |
-            | **`Gojeh-win.msi`** *(Recommended)* | Interactive Windows Installer wizard (Start Menu & Desktop shortcuts + in-app delta updates). |
-            | **`Gojeh-win-Portable.zip`** | Portable standalone build — unzip and run anywhere, no .NET install needed. |
-            | **`Gojeh-v${{ steps.meta.outputs.version }}-win-x64-lite.zip`** | Smallest portable download (~7 MB) — requires [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). |
-
-            > **Note on Windows SmartScreen:** Because Gojeh is an unsigned open-source app, click **More info → Run anyway** on first launch, or verify downloads against `SHA256SUMS.txt`.
-
-            ---
           files: |
             release/Gojeh-win.msi
             release/Gojeh-win-Setup.exe
