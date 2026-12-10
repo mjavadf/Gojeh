@@ -31,6 +31,7 @@ export type HostInboundMessage =
   | { type: 'command:resetTimer' }
   | { type: 'command:setMode'; payload: { mode: WindowMode } }
   | { type: 'command:setSettingsOpen'; payload: { open: boolean } }
+  | { type: 'command:openOnboarding' }
   | { type: 'command:setAlwaysOnTop'; payload: { enabled: boolean } };
 
 interface WebViewWindow extends Window {

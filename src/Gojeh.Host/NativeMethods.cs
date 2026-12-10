@@ -4,6 +4,9 @@ namespace Gojeh.Host;
 
 internal static class NativeMethods
 {
+    public const int WM_SETICON = 0x0080;
+    public const int ICON_SMALL = 0;
+    public const int ICON_BIG = 1;
     public const int WM_NCCALCSIZE = 0x0083;
     public const int WM_NCLBUTTONDOWN = 0x00A1;
     public const int HTCAPTION = 0x0002;
@@ -51,6 +54,9 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
     public static void ApplyModernWindowChrome(IntPtr hwnd)
     {

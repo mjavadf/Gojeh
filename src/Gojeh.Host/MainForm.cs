@@ -27,6 +27,7 @@ internal sealed class MainForm : Form
     private readonly TrayManager _tray = new();
     private readonly MediaControlService _media = new();
     private readonly UpdateService _updater = new();
+    private readonly TaskbarProgress _taskbarProgress = new();
     private readonly WebView2 _webView = new();
 
     private GojehSettings _settings;
@@ -157,6 +158,11 @@ internal sealed class MainForm : Form
             }
             var oldIcon = Icon;
             Icon = nextIcon;
+            if (IsHandleCreated)
+            {
+                NativeMethods.SendMessage(Handle, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_BIG, nextIcon.Handle);
+                NativeMethods.SendMessage(Handle, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_SMALL, nextIcon.Handle);
+            }
             oldIcon?.Dispose();
         };
 
@@ -285,6 +291,10 @@ internal sealed class MainForm : Form
                     SendToUi("update:state", _updater.CurrentState);
                     _ = _media.StartWatchingAsync(_settings.MediaTarget);
                     MaybeStartScreenshotCapture();
+                    if (Environment.GetCommandLineArgs().Any(a => a.Equals("--onboarding", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        SendToUi("command:openOnboarding");
+                    }
                     if (!_captureStarted && _settings.AutoCheckUpdates)
                     {
                         _ = Task.Delay(3500).ContinueWith(_ => _updater.CheckForUpdatesAsync(isBackgroundAutoCheck: true));
@@ -413,6 +423,10 @@ internal sealed class MainForm : Form
                     if (update is not null)
                     {
                         _tray.UpdateState(update);
+                        if (IsHandleCreated)
+                        {
+                            _taskbarProgress.Update(Handle, update.Phase, update.Status, update.Progress);
+                        }
                     }
                     break;
                 }
@@ -795,6 +809,7 @@ internal sealed class MainForm : Form
         _media.Dispose();
         _updater.StateChanged -= OnUpdateStateChanged;
         _updater.Dispose();
+        _taskbarProgress.Dispose();
         _tray.Dispose();
     }
 }

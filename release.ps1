@@ -86,7 +86,7 @@ function Publish-ToStage {
 # 1. Self-contained Velopack Installer + Portable ZIP + Update feed (.nupkg / releases.win.json)
 $standaloneStage = Publish-ToStage -StageName "Gojeh-standalone" -SelfContained $true
 
-Write-Host "==> Packing Velopack Setup.exe + Portable.zip (v$Version, $Runtime)..." -ForegroundColor Cyan
+Write-Host "==> Packing Velopack MSI Wizard, Setup.exe & Portable.zip (v$Version, $Runtime)..." -ForegroundColor Cyan
 & $vpk pack `
     --packId Gojeh `
     --packVersion $Version `
@@ -96,6 +96,9 @@ Write-Host "==> Packing Velopack Setup.exe + Portable.zip (v$Version, $Runtime).
     --packDir $standaloneStage `
     --mainExe "Gojeh.exe" `
     --icon $iconPath `
+    --splashProgressColor "#FF5D47" `
+    --msi `
+    --msiVersion $Version `
     --outputDir $releaseRoot | Out-Host
 
 if ($LASTEXITCODE -ne 0) {
@@ -115,9 +118,9 @@ Compress-Archive -Path (Join-Path $liteStage "*") -DestinationPath $liteZip -Com
 # Clean up staging directory
 Remove-Item $stagingRoot -Recurse -Force
 
-# Generate SHA256SUMS.txt for all downloadable executables & archives
+# Generate SHA256SUMS.txt for all downloadable executables, installers & archives
 $checksumPath = Join-Path $releaseRoot "SHA256SUMS.txt"
-$artifactFiles = Get-ChildItem $releaseRoot -File | Where-Object { $_.Extension -in @('.exe', '.zip', '.nupkg') } | Sort-Object Name
+$artifactFiles = Get-ChildItem $releaseRoot -File | Where-Object { $_.Extension -in @('.msi', '.exe', '.zip', '.nupkg') } | Sort-Object Name
 $lines = foreach ($file in $artifactFiles) {
     $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $($file.Name)"

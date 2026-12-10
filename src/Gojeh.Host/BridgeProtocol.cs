@@ -44,6 +44,7 @@ internal sealed class GojehSettings
     public bool ShowNowPlaying { get; set; } = true;
     public bool NowPlayingCollapsed { get; set; } = false;
     public bool AutoCheckUpdates { get; set; } = true;
+    public bool OnboardingCompleted { get; set; } = false;
 }
 
 internal sealed class SessionRecord

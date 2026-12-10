@@ -4,6 +4,7 @@ import { Controls } from './components/Controls';
 import { DailyDots } from './components/DailyDots';
 import { MiniPill } from './components/MiniPill';
 import { NowPlayingBar } from './components/NowPlayingBar';
+import { OnboardingWizard } from './components/OnboardingWizard';
 import { PhaseTabs } from './components/PhaseTabs';
 import { ResizeHandles } from './components/ResizeHandles';
 import { SettingsDrawer } from './components/SettingsDrawer';
@@ -31,6 +32,7 @@ export const App: React.FC = () => {
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
   const [mode, setMode] = useState<WindowMode>('card');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [mediaStatus, setMediaStatus] = useState<MediaStatus | null>(null);
   const [customChimeDataUrl, setCustomChimeDataUrl] = useState<string | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({
@@ -159,6 +161,9 @@ export const App: React.FC = () => {
           setSessions(msg.payload.sessions ?? []);
           setCustomChimeDataUrl(msg.payload.customChimeDataUrl ?? null);
           engineRef.current?.updateSettings(merged);
+          if (!merged.onboardingCompleted) {
+            setOnboardingOpen(true);
+          }
           break;
         }
         case 'sessions:updated':
@@ -194,6 +199,11 @@ export const App: React.FC = () => {
           break;
         case 'command:setSettingsOpen':
           setSettingsOpen(Boolean(msg.payload.open));
+          break;
+        case 'command:openOnboarding':
+          setSettingsOpen(false);
+          setMode('card');
+          setOnboardingOpen(true);
           break;
         case 'command:setAlwaysOnTop':
           setSettings((prev) => {
@@ -244,10 +254,10 @@ export const App: React.FC = () => {
     }
   }, [snapshot.phase, snapshot.status]);
 
-  // Refresh Spotify / Windows media session detection when Settings opens or target/mode changes
+  // Refresh Spotify / Windows media session detection when Settings or Onboarding opens
   useEffect(() => {
     if (
-      settingsOpen &&
+      (settingsOpen || onboardingOpen) &&
       (settings.mediaAutoControl ||
         settings.backgroundMode !== 'phase' ||
         settings.showNowPlaying)
@@ -256,6 +266,7 @@ export const App: React.FC = () => {
     }
   }, [
     settingsOpen,
+    onboardingOpen,
     settings.mediaAutoControl,
     settings.backgroundMode,
     settings.showNowPlaying,
@@ -265,6 +276,7 @@ export const App: React.FC = () => {
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (onboardingOpen) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         if (e.key === 'Escape') {
@@ -305,7 +317,7 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, settingsOpen, switchMode, toggleTimer, updateSettings]);
+  }, [mode, onboardingOpen, settingsOpen, switchMode, toggleTimer, updateSettings]);
 
   const phaseMeta = PHASE_META[snapshot.phase];
   const isRunning = snapshot.status === 'running';
@@ -455,8 +467,24 @@ export const App: React.FC = () => {
         onCheckUpdates={() => hostBridge.checkForUpdates()}
         onInstallUpdate={() => hostBridge.installUpdate()}
         onOpenReleasePage={() => hostBridge.openReleasePage()}
+        onOpenOnboarding={() => {
+          setSettingsOpen(false);
+          setOnboardingOpen(true);
+        }}
         onQuit={() => hostBridge.quitApp()}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <OnboardingWizard
+        open={onboardingOpen}
+        settings={settings}
+        mediaStatus={mediaStatus}
+        onChange={updateSettings}
+        onRefreshMediaStatus={() => hostBridge.requestMediaStatus(settings.mediaTarget)}
+        onFinish={() => {
+          updateSettings({ onboardingCompleted: true });
+          setOnboardingOpen(false);
+        }}
       />
     </main>
   );

@@ -71,8 +71,8 @@ Download the latest version from **[GitHub Releases](https://github.com/mjavadf/
 
 | Package | Size | Recommended For |
 | :--- | :---: | :--- |
-| **`Gojeh-win-Setup.exe`** *(Recommended)* | ~55 MB | **Most users** — 2-second install (no admin needed), Start Menu shortcut, clean Uninstall, and tiny in-app delta updates. |
-| **`Gojeh-win-Portable.zip`** | ~55 MB | **Portable standalone** — unzip and run anywhere with zero prerequisites. |
+| **`Gojeh-win.msi`** *(Recommended)* | ~60 MB | **Most users** — interactive Windows Installer wizard (no surprise auto-install), Start Menu & Desktop shortcuts, clean Uninstall, and tiny in-app delta updates. |
+| **`Gojeh-win-Portable.zip`** | ~59 MB | **Portable standalone** — unzip and run anywhere with zero prerequisites. |
 | **`Gojeh-vX.Y.Z-win-x64-lite.zip`** | ~7 MB | **Smallest download** — portable build requiring [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). |
 
 > [!NOTE]

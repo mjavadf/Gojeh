@@ -2,6 +2,17 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.0.1] - 2026-12-10
+
+### Added
+- **Interactive Windows Installer Wizard (`Gojeh-win.msi`)** — replaces surprise one-click auto-install with a standard Windows Installer wizard while keeping Velopack delta updates.
+- **First-Launch Setup Wizard** — guided 3-step onboarding card letting new users customize durations (with presets), live-previewed backdrop style, and Spotify/music sync right after installing (also re-openable anytime from Settings).
+- **Native Windows Taskbar Progress Bar (`ITaskbarList3`)** — renders a live phase-colored progress fill on the taskbar button (red for Focus, green for Break, amber when Paused), even when pinned.
+- **Winget Manifest Generator** (`winget/generate-manifest.ps1`) for submitting Gojeh to `microsoft/winget-pkgs`.
+
+### Fixed
+- **Taskbar icon now updates live on installed builds** — decoupled the running window's AppUserModelID from Velopack's static shortcut icon and explicitly dispatches `WM_SETICON` (`ICON_BIG` / `ICON_SMALL`) so the phase-colored tomato + clockwise progress arc animates in the Windows 11 taskbar, not just the system tray.
+
 ## [1.0.0] - 2026-12-10
 
 ### Added

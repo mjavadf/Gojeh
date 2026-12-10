@@ -15,6 +15,17 @@ internal static class Program
             .OnBeforeUninstallFastCallback(_ => StartupManager.SetEnabled(false))
             .Run();
 
+        // Decouple running window from Velopack's static shortcut icon so Windows 11 taskbar
+        // obeys live WM_SETICON updates (phase color + clockwise progress ring)
+        try
+        {
+            NativeMethods.SetCurrentProcessExplicitAppUserModelID("mjavadf.Gojeh.Live");
+        }
+        catch
+        {
+            // Ignore on restricted environments
+        }
+
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool isFirstInstance);
         if (!isFirstInstance)
         {

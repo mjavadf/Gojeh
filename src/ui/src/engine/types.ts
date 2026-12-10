@@ -50,6 +50,7 @@ export interface GojehSettings {
   showNowPlaying: boolean;
   nowPlayingCollapsed: boolean;
   autoCheckUpdates: boolean;
+  onboardingCompleted: boolean;
 }
 
 export interface SessionRecord {
@@ -94,6 +95,7 @@ export const DEFAULT_SETTINGS: GojehSettings = {
   showNowPlaying: true,
   nowPlayingCollapsed: false,
   autoCheckUpdates: true,
+  onboardingCompleted: false,
 };
 
 export const PHASE_META: Record<

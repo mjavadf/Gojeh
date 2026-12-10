@@ -17,6 +17,7 @@ interface SettingsDrawerProps {
   onCheckUpdates: () => void;
   onInstallUpdate: () => void;
   onOpenReleasePage: () => void;
+  onOpenOnboarding: () => void;
   onQuit: () => void;
   onClose: () => void;
 }
@@ -44,6 +45,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onCheckUpdates,
   onInstallUpdate,
   onOpenReleasePage,
+  onOpenOnboarding,
   onQuit,
   onClose,
 }) => {
@@ -455,9 +457,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <code>Ctrl+Alt+P</code> Start/Pause · <code>Ctrl+Alt+G</code> Show/Hide
           </section>
 
-          <button type="button" className="quit-btn" onClick={onQuit}>
-            Quit Gojeh
-          </button>
+          <div className="drawer-footer-actions">
+            <button type="button" className="secondary-full-btn" onClick={onOpenOnboarding}>
+              Run Setup Wizard
+            </button>
+            <button type="button" className="quit-btn" onClick={onQuit}>
+              Quit Gojeh
+            </button>
+          </div>
         </div>
       </aside>
     </div>

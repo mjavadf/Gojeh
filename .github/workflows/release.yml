@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version without leading v (e.g. 1.0.0)"
+        description: "Release version without leading v (e.g. 1.0.1)"
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
 
 permissions:
   contents: write
@@ -48,7 +48,7 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Package Velopack Installer, Portable ZIP & Lite ZIP
+      - name: Package Velopack MSI Wizard, Portable ZIP & Lite ZIP
         shell: pwsh
         run: .\release.ps1 -Version "${{ steps.meta.outputs.version }}" -DownloadPreviousForDelta
 
@@ -58,7 +58,20 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Gojeh ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
+          body: |
+            ### Downloads
+
+            | File | Recommended For |
+            | :--- | :--- |
+            | **`Gojeh-win.msi`** *(Recommended)* | Interactive Windows Installer wizard (Start Menu & Desktop shortcuts + in-app delta updates). |
+            | **`Gojeh-win-Portable.zip`** | Portable standalone build — unzip and run anywhere, no .NET install needed. |
+            | **`Gojeh-v${{ steps.meta.outputs.version }}-win-x64-lite.zip`** | Smallest portable download (~7 MB) — requires [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). |
+
+            > **Note on Windows SmartScreen:** Because Gojeh is an unsigned open-source app, click **More info → Run anyway** on first launch, or verify downloads against `SHA256SUMS.txt`.
+
+            ---
           files: |
+            release/Gojeh-win.msi
             release/Gojeh-win-Setup.exe
             release/Gojeh-win-Portable.zip
             release/Gojeh-v*-win-x64-lite.zip
