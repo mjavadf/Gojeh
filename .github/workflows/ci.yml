@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "src/ui/package-lock.json"
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install UI dependencies & build UI
+        working-directory: src/ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build Gojeh Host (Release)
+        run: dotnet build src/Gojeh.Host/Gojeh.Host.csproj -c Release -warnaserror

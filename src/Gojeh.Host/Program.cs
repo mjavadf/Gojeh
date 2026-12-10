@@ -1,0 +1,55 @@
+using Velopack;
+
+namespace Gojeh.Host;
+
+internal static class Program
+{
+    private const string MutexName = "Global\\Gojeh.Pomodoro.SingleInstance";
+    private const string WakeEventName = "Global\\Gojeh.Pomodoro.WakeEvent";
+
+    [STAThread]
+    private static void Main()
+    {
+        // Must run first to handle Velopack install / update / uninstall hooks cleanly
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => StartupManager.SetEnabled(false))
+            .Run();
+
+        using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool isFirstInstance);
+        if (!isFirstInstance)
+        {
+            try
+            {
+                using var wake = EventWaitHandle.OpenExisting(WakeEventName);
+                wake.Set();
+            }
+            catch
+            {
+                // Existing instance may still be starting up
+            }
+            return;
+        }
+
+        using var wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeEventName);
+
+        ApplicationConfiguration.Initialize();
+        using var mainForm = new MainForm();
+
+        using var cts = new CancellationTokenSource();
+        var wakeListener = Task.Run(() =>
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                if (wakeEvent.WaitOne(500))
+                {
+                    mainForm.BringToFrontFromExternal();
+                }
+            }
+        });
+
+        Application.Run(mainForm);
+
+        cts.Cancel();
+        try { wakeListener.Wait(800); } catch { /* ignore shutdown race */ }
+    }
+}
