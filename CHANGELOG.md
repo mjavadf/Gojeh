@@ -2,6 +2,14 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.1.1] - 2026-12-10
+
+### Improved & Fixed
+- **Silky Rounded Corners, Borders & Soft Shadows** — migrated the native host window to a transparent per-pixel alpha WPF + WebView2 composition shell, eliminating jagged edges, deformed 1px borders at large corner radii, and clipped/heavy legacy drop shadows in both Dark and Light themes.
+- **Mini Pill Circular Progress Ring** — replaced the bottom edge bar with a crisp clockwise SVG progress ring around the pulsing phase dot that stays visible and clean at every corner radius (including full Capsule).
+- **Crisp Multi-Monitor DPI Rendering (`PerMonitorV2`)** — added an explicit `PerMonitorV2` DPI manifest so text and graphics stay razor-sharp when moving Gojeh between displays with different scaling factors.
+- **Settings Consistency & Efficiency** — renamed the Mini Pill `Auto` theme option to `System` to match the App Card, and persisted window bounds once on drag completion (`WM_EXITSIZEMOVE`) instead of on every movement frame.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

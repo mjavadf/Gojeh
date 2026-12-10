@@ -1992,10 +1992,6 @@ button:focus-visible {
   background: rgba(15, 23, 42, 0.12);
 }
 
-[data-theme='light'] .mini-progress-track {
-  background: rgba(15, 23, 42, 0.08);
-}
-
 /* Light Now Playing Bar */
 [data-theme='light'] .now-playing-bar,
 [data-theme='light'] .now-playing-chip {

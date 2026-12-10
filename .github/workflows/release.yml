@@ -85,7 +85,7 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Gojeh ${{ steps.meta.outputs.tag }}
           body_path: release/release-notes.md
-          generate_release_notes: true
+          generate_release_notes: false
           files: |
             release/Gojeh-win.msi
             release/Gojeh-win-Setup.exe

@@ -104,7 +104,6 @@ internal sealed class MainWindow : Window
 
         SourceInitialized += OnSourceInitialized;
         Loaded += async (_, _) => await InitializeWebViewAsync();
-        LocationChanged += (_, _) => PersistCurrentBounds();
         Deactivated += (_, _) => EnsureMiniAboveTaskbar();
         IsVisibleChanged += (_, _) =>
         {
@@ -144,7 +143,11 @@ internal sealed class MainWindow : Window
 
     private IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == NativeMethods.WM_HOTKEY)
+        if (msg == NativeMethods.WM_EXITSIZEMOVE)
+        {
+            PersistCurrentBounds();
+        }
+        else if (msg == NativeMethods.WM_HOTKEY)
         {
             int id = wParam.ToInt32();
             if (id == HotkeyToggleTimer)
