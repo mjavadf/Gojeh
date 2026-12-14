@@ -39,16 +39,12 @@ const CARD_THEME_OPTIONS: ThemeOption<ThemeMode>[] = [
     swatchClass: 'theme-swatch-paper',
     title: 'Paper Ember — warm tactile parchment & earthy terracotta',
   },
-];
-
-const PILL_THEME_OPTIONS: ThemeOption<PillThemeMode>[] = [
   {
-    id: 'match',
-    label: 'Match',
-    swatchClass: 'theme-swatch-match',
-    title: 'Match the App Card theme',
+    id: 'maxFocus',
+    label: 'Max Focus',
+    swatchClass: 'theme-swatch-maxfocus',
+    title: 'Max Focus — ultra-minimal monochrome greyscale, zero distraction',
   },
-  ...CARD_THEME_OPTIONS,
 ];
 
 interface CardThemePickerProps {
@@ -88,29 +84,46 @@ interface PillThemePickerProps {
   onChange: (theme: PillThemeMode) => void;
 }
 
-export const PillThemePicker: React.FC<PillThemePickerProps> = ({ value, onChange }) => (
-  <div className="theme-grid" role="radiogroup" aria-label="Mini Pill theme">
-    {PILL_THEME_OPTIONS.map((opt) => {
-      const active = value === opt.id;
-      return (
-        <button
-          key={opt.id}
-          type="button"
-          role="radio"
-          aria-checked={active}
-          className={`theme-card ${active ? 'is-active' : ''}`}
-          onClick={() => onChange(opt.id)}
-          title={opt.title}
-        >
-          <span className={`theme-swatch ${opt.swatchClass}`} aria-hidden="true">
-            <span className="theme-swatch-ring">
-              <span className="theme-swatch-dot" />
-            </span>
-            {active && <span className="theme-swatch-check">✓</span>}
-          </span>
-          <span className="theme-card-name">{opt.label}</span>
-        </button>
-      );
-    })}
-  </div>
-);
+export const PillThemePicker: React.FC<PillThemePickerProps> = ({ value, onChange }) => {
+  const isMatch = value === 'match';
+  return (
+    <div className="pill-theme-picker" role="radiogroup" aria-label="Mini Pill theme">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={isMatch}
+        className={`pill-match-btn ${isMatch ? 'is-active' : ''}`}
+        onClick={() => onChange('match')}
+        title="Match the App Card theme automatically"
+      >
+        <span>Match App Card</span>
+        {isMatch && <span className="pill-match-check" aria-hidden="true">✓</span>}
+      </button>
+
+      <div className="theme-grid">
+        {CARD_THEME_OPTIONS.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              className={`theme-card ${active ? 'is-active' : ''}`}
+              onClick={() => onChange(opt.id)}
+              title={opt.title}
+            >
+              <span className={`theme-swatch ${opt.swatchClass}`} aria-hidden="true">
+                <span className="theme-swatch-ring">
+                  <span className="theme-swatch-dot" />
+                </span>
+                {active && <span className="theme-swatch-check">✓</span>}
+              </span>
+              <span className="theme-card-name">{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

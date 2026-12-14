@@ -166,7 +166,13 @@ internal sealed class TrayManager : IDisposable
         {
             var (defaultAccent, leafColor) = GetPhaseColors(state.Phase);
             var accent = TryParseHexColor(normalizedHex, out var parsed) ? parsed : defaultAccent;
-            if (accent.G > accent.R + 30)
+            bool isNeutralGrey = Math.Abs(accent.R - accent.G) <= 6 && Math.Abs(accent.G - accent.B) <= 6;
+            if (isNeutralGrey)
+            {
+                // Keep Max Focus 100% achromatic monochrome in taskbar & tray too
+                leafColor = Color.FromArgb(148, 148, 148);
+            }
+            else if (accent.G > accent.R + 30)
             {
                 // Keep leaf crisp against green/mint accents (e.g. Matcha or Short Break)
                 leafColor = Color.FromArgb(187, 247, 208);

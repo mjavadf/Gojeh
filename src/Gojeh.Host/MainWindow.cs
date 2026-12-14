@@ -819,7 +819,8 @@ internal sealed class MainWindow : Window
         }
 
         if (string.Equals(themeSetting, "dark", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(themeSetting, "aurora", StringComparison.OrdinalIgnoreCase))
+            string.Equals(themeSetting, "aurora", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(themeSetting, "maxFocus", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

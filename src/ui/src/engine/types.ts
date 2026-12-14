@@ -8,9 +8,9 @@ export type BackgroundMode = 'phase' | 'blurredCover' | 'coverColor';
 
 export type PillBackgroundMode = 'match' | BackgroundMode;
 
-export type ResolvedTheme = 'dark' | 'light' | 'aurora' | 'paper';
+export type ResolvedTheme = 'dark' | 'light' | 'aurora' | 'paper' | 'maxFocus';
 
-export type ThemeMode = 'dark' | 'light' | 'system' | 'aurora' | 'paper';
+export type ThemeMode = 'dark' | 'light' | 'system' | 'aurora' | 'paper' | 'maxFocus';
 
 export type PillThemeMode = 'match' | ThemeMode;
 
@@ -77,6 +77,16 @@ export const DEFAULT_THEME_PROFILES: Record<ResolvedTheme, ResolvedThemeLook> = 
     timerFont: 'sans',
     cardBorderRadius: 14,
     pillBorderRadius: 22,
+    cardOpacity: 100,
+    pillOpacity: 100,
+  },
+  maxFocus: {
+    backgroundMode: 'phase',
+    pillBackgroundMode: 'match',
+    accentPreset: 'theme',
+    timerFont: 'sans',
+    cardBorderRadius: 4,
+    pillBorderRadius: 8,
     cardOpacity: 100,
     pillOpacity: 100,
   },
@@ -163,7 +173,13 @@ export function resolveThemeMode(
   theme: ThemeMode | undefined,
   systemPrefersLight: boolean,
 ): ResolvedTheme {
-  if (theme === 'light' || theme === 'dark' || theme === 'aurora' || theme === 'paper') {
+  if (
+    theme === 'light' ||
+    theme === 'dark' ||
+    theme === 'aurora' ||
+    theme === 'paper' ||
+    theme === 'maxFocus'
+  ) {
     return theme;
   }
   return systemPrefersLight ? 'light' : 'dark';
@@ -366,6 +382,13 @@ export const PHASE_META: Record<
         tintBottom: 'rgba(227, 185, 146, 0.24)',
         surface: '#fff9f1',
       },
+      maxFocus: {
+        accent: '#d4d4d4',
+        glow: 'rgba(212, 212, 212, 0.14)',
+        tintTop: 'rgba(255, 255, 255, 0.03)',
+        tintBottom: 'rgba(255, 255, 255, 0.02)',
+        surface: '#121212',
+      },
     },
   },
   shortBreak: {
@@ -400,6 +423,13 @@ export const PHASE_META: Record<
         tintBottom: 'rgba(216, 206, 184, 0.22)',
         surface: '#f8faf4',
       },
+      maxFocus: {
+        accent: '#9e9e9e',
+        glow: 'rgba(158, 158, 158, 0.12)',
+        tintTop: 'rgba(255, 255, 255, 0.025)',
+        tintBottom: 'rgba(255, 255, 255, 0.015)',
+        surface: '#121212',
+      },
     },
   },
   longBreak: {
@@ -433,6 +463,13 @@ export const PHASE_META: Record<
         tintTop: 'rgba(74, 125, 186, 0.16)',
         tintBottom: 'rgba(214, 208, 198, 0.22)',
         surface: '#f5f7fa',
+      },
+      maxFocus: {
+        accent: '#7a7a7a',
+        glow: 'rgba(122, 122, 122, 0.10)',
+        tintTop: 'rgba(255, 255, 255, 0.02)',
+        tintBottom: 'rgba(255, 255, 255, 0.01)',
+        surface: '#121212',
       },
     },
   },

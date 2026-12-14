@@ -74,6 +74,7 @@ const THEME_LABELS: Record<ResolvedTheme, string> = {
   light: 'Light',
   aurora: 'Aurora',
   paper: 'Paper',
+  maxFocus: 'Max Focus',
 };
 
 const PREVIEW_RING_SIZE = 22;
@@ -168,7 +169,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         ? '#f7f7fa'
         : resolvedPillTheme === 'aurora'
           ? '#0e1124'
-          : '#0f1015';
+          : resolvedPillTheme === 'maxFocus'
+            ? '#121212'
+            : '#0f1015';
   const pillPreviewRadius = Math.max(0, Math.min(28, pillLook.pillBorderRadius));
   const pillPreviewOpacity = Math.max(55, Math.min(100, pillLook.pillOpacity)) / 100;
   const pillPreviewStyle = {

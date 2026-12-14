@@ -36,7 +36,7 @@ import {
   WindowMode,
 } from './engine/types';
 
-const THEME_CYCLE: ResolvedTheme[] = ['dark', 'light', 'aurora', 'paper'];
+const THEME_CYCLE: ResolvedTheme[] = ['dark', 'light', 'aurora', 'paper', 'maxFocus'];
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<GojehSettings>(DEFAULT_SETTINGS);
@@ -466,7 +466,9 @@ export const App: React.FC = () => {
         ? '#f7f7fa'
         : activeTheme === 'aurora'
           ? '#0e1124'
-          : '#0f1015';
+          : activeTheme === 'maxFocus'
+            ? '#121212'
+            : '#0f1015';
 
   const rootStyle = {
     '--win-radius': `${activeRadius}px`,
