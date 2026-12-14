@@ -2,6 +2,15 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.2.1] - 2026-12-14
+
+### Added
+- **Max Focus Theme** — an ultra-minimal, 100% achromatic greyscale theme designed for zero visual distraction: matte charcoal surface, whisper-thin 3px precision progress ring, default monospace numerals, flat architectural controls, grayscale icons/album art, and a matching monochrome taskbar & tray icon.
+- **Theme-Cycle HUD Toast (`T`)** — briefly displays the active theme's name in a sleek floating pill on the App Card and a centered frosted badge on the Mini Pill whenever you cycle themes with the `T` shortcut.
+
+### Improved
+- **Balanced 3×2 Theme Picker** — `Max Focus` completes a symmetric 6-card grid for App Card, and Mini Pill now features a dedicated **Match App Card** toggle right above the 3×2 theme grid.
+
 ## [1.2.0] - 2026-12-14
 
 ### Added

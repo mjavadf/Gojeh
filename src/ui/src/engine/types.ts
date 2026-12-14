@@ -12,6 +12,14 @@ export type ResolvedTheme = 'dark' | 'light' | 'aurora' | 'paper' | 'maxFocus';
 
 export type ThemeMode = 'dark' | 'light' | 'system' | 'aurora' | 'paper' | 'maxFocus';
 
+export const THEME_DISPLAY_NAMES: Record<ResolvedTheme, string> = {
+  dark: 'Dark',
+  light: 'Light',
+  aurora: 'Aurora Glass',
+  paper: 'Paper Ember',
+  maxFocus: 'Max Focus',
+};
+
 export type PillThemeMode = 'match' | ThemeMode;
 
 export type AccentPreset =

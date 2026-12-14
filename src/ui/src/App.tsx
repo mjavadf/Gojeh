@@ -30,6 +30,7 @@ import {
   resolveFocusAccentHex,
   resolveThemeMode,
   SessionRecord,
+  THEME_DISPLAY_NAMES,
   ThemeLookProfile,
   TimerSnapshot,
   UpdateState,
@@ -58,6 +59,8 @@ export const App: React.FC = () => {
   });
   const [celebrating, setCelebrating] = useState(false);
   const celebrateTimerRef = useRef<number | null>(null);
+  const [themeToast, setThemeToast] = useState<{ label: string; seq: number } | null>(null);
+  const themeToastTimerRef = useRef<number | null>(null);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -132,6 +135,10 @@ export const App: React.FC = () => {
       if (celebrateTimerRef.current !== null) {
         window.clearTimeout(celebrateTimerRef.current);
         celebrateTimerRef.current = null;
+      }
+      if (themeToastTimerRef.current !== null) {
+        window.clearTimeout(themeToastTimerRef.current);
+        themeToastTimerRef.current = null;
       }
     };
   }, [handlePhaseComplete]);
@@ -415,6 +422,20 @@ export const App: React.FC = () => {
         } else {
           updateSettings({ theme: nextTheme });
         }
+        if (themeToastTimerRef.current !== null) {
+          window.clearTimeout(themeToastTimerRef.current);
+        }
+        setThemeToast((prev) => ({
+          label: THEME_DISPLAY_NAMES[nextTheme],
+          seq: (prev?.seq ?? 0) + 1,
+        }));
+        themeToastTimerRef.current = window.setTimeout(
+          () => {
+            setThemeToast(null);
+            themeToastTimerRef.current = null;
+          },
+          mode === 'mini' ? 1150 : 1450,
+        );
       } else if (e.key === ',') {
         e.preventDefault();
         if (mode === 'card') {
@@ -526,6 +547,17 @@ export const App: React.FC = () => {
             onExpand={() => switchMode('card')}
             onDragStart={() => hostBridge.startWindowDrag()}
           />
+          {themeToast && (
+            <div
+              key={themeToast.seq}
+              className="theme-hud theme-hud-mini"
+              role="status"
+              aria-live="polite"
+            >
+              <span className="theme-hud-dot" aria-hidden="true" />
+              <span>{themeToast.label}</span>
+            </div>
+          )}
         </main>
       </div>
     );
@@ -613,6 +645,18 @@ export const App: React.FC = () => {
         todayCount={todayCount}
         celebrating={celebrating}
       />
+
+      {themeToast && (
+        <div
+          key={themeToast.seq}
+          className="theme-hud theme-hud-card"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="theme-hud-dot" aria-hidden="true" />
+          <span>{themeToast.label}</span>
+        </div>
+      )}
 
       <SettingsDrawer
         open={settingsOpen}
