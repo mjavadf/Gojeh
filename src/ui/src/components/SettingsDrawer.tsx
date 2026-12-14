@@ -344,7 +344,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 <div className="setting-row">
                   <span>
                     Today&apos;s stats{' '}
-                    <span className="muted-inline">({todayCount} gojehs)</span>
+                    <span className="muted-inline">({todayCount} Gojeh)</span>
                   </span>
                   <button
                     type="button"

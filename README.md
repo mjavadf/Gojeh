@@ -8,6 +8,8 @@
 
 *Gojeh* (گوجه — *tomato* in Persian) is built with a thin **.NET 10 + WebView2** native Windows shell and a modern **React + TypeScript** UI. No Electron bloat, no subscriptions, no accounts.
 
+<sub>*Fun note: In Persian, counted nouns stay singular — so Gojeh tracks **"5 Gojeh today"**, not "5 Gojehs".*</sub>
+
 [![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)](../../releases)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=flat-square)](LICENSE)

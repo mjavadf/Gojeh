@@ -2,6 +2,11 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.2.2] - 2026-12-14
+
+### Improved
+- **Authentic Persian Counting Copy** — updated daily counter text to `<x> Gojeh today` (and `(<x> Gojeh)` in Settings) and documented the Persian singular-after-numbers grammar note in `README.md`.
+
 ## [1.2.1] - 2026-12-14
 
 ### Added

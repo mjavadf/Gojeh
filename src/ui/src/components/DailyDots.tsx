@@ -29,7 +29,7 @@ export const DailyDots: React.FC<DailyDotsProps> = ({
         ))}
       </div>
       <span className="today-count">
-        {todayCount} {todayCount === 1 ? 'gojeh' : 'gojehs'} today
+        {todayCount} Gojeh today
       </span>
     </footer>
   );
