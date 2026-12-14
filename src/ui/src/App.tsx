@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { hostBridge } from './bridge/hostBridge';
 import { Controls } from './components/Controls';
 import { DailyDots } from './components/DailyDots';
+import { AuroraRibbons, PaperScenery } from './components/Icons';
 import { MiniPill } from './components/MiniPill';
 import { NowPlayingBar } from './components/NowPlayingBar';
 import { OnboardingWizard } from './components/OnboardingWizard';
@@ -13,19 +14,69 @@ import { TitleBar } from './components/TitleBar';
 import { playCompletionChime, playSoftClick } from './engine/soundEngine';
 import { TimerEngine } from './engine/timerEngine';
 import {
+  ACCENT_SWATCHES,
+  AccentPreset,
   ChimePreset,
   countTodayFocusSessions,
   DEFAULT_SETTINGS,
   formatTime,
   GojehSettings,
+  isLightSurfaceTheme,
   MediaStatus,
   Phase,
   PHASE_META,
+  ResolvedTheme,
   SessionRecord,
+  ThemeMode,
   TimerSnapshot,
   UpdateState,
   WindowMode,
 } from './engine/types';
+
+const THEME_CYCLE: ResolvedTheme[] = ['dark', 'light', 'aurora', 'paper'];
+
+function resolveThemeMode(theme: ThemeMode | undefined, systemPrefersLight: boolean): ResolvedTheme {
+  if (theme === 'light' || theme === 'dark' || theme === 'aurora' || theme === 'paper') {
+    return theme;
+  }
+  return systemPrefersLight ? 'light' : 'dark';
+}
+
+function rgbStringToHex(rgb: string | undefined): string | null {
+  if (!rgb) return null;
+  const parts = rgb.split(',').map((p) => Number(p.trim()));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+  return (
+    '#' +
+    parts
+      .map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(255, 93, 71, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function resolveFocusAccentHex(
+  preset: AccentPreset | undefined,
+  defaultHex: string,
+  isLight: boolean,
+  coverRgb: string | undefined,
+): string {
+  if (!preset || preset === 'theme') return defaultHex;
+  if (preset === 'cover') {
+    return rgbStringToHex(coverRgb) ?? defaultHex;
+  }
+  const match = ACCENT_SWATCHES.find((s) => s.id === preset);
+  if (!match) return defaultHex;
+  return (isLight ? match.lightHex : match.hex) ?? defaultHex;
+}
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<GojehSettings>(DEFAULT_SETTINGS);
@@ -226,7 +277,27 @@ export const App: React.FC = () => {
 
   const todayCount = useMemo(() => countTodayFocusSessions(sessions), [sessions]);
 
-  // Keep Windows tray + taskbar icon & tooltip synced cleanly
+  const cardTheme = resolveThemeMode(settings.theme, systemPrefersLight);
+  const pillTheme =
+    settings.pillTheme === 'match'
+      ? cardTheme
+      : resolveThemeMode(settings.pillTheme, systemPrefersLight);
+  const activeTheme: ResolvedTheme = mode === 'mini' ? pillTheme : cardTheme;
+  const isLightTheme = isLightSurfaceTheme(activeTheme);
+
+  const phaseMeta = PHASE_META[snapshot.phase];
+  const palette = phaseMeta.palettes[activeTheme];
+  const coverRgb = mediaStatus?.coverRgb;
+
+  const activeAccentHex =
+    snapshot.phase === 'focus'
+      ? resolveFocusAccentHex(settings.accentPreset, palette.accent, isLightTheme, coverRgb)
+      : palette.accent;
+
+  const hasCustomFocusAccent =
+    snapshot.phase === 'focus' && activeAccentHex.toLowerCase() !== palette.accent.toLowerCase();
+
+  // Keep Windows tray + taskbar icon & tooltip synced cleanly (including theme/accent colors)
   const formattedTime = formatTime(snapshot.remainingMs);
   const progressStep = Math.round(snapshot.progress * 48);
   useEffect(() => {
@@ -240,8 +311,9 @@ export const App: React.FC = () => {
       formattedTime,
       todayCount,
       progress: progressStep / 48,
+      accentHex: activeAccentHex,
     });
-  }, [snapshot.phase, snapshot.status, progressStep, formattedTime, todayCount]);
+  }, [snapshot.phase, snapshot.status, progressStep, formattedTime, todayCount, activeAccentHex]);
 
   // Sync Windows media player (Spotify / Any) with Focus running state
   useEffect(() => {
@@ -265,6 +337,7 @@ export const App: React.FC = () => {
       (settingsOpen || onboardingOpen) &&
       (settings.mediaAutoControl ||
         settings.backgroundMode !== 'phase' ||
+        settings.accentPreset === 'cover' ||
         settings.showNowPlaying)
     ) {
       hostBridge.requestMediaStatus(settings.mediaTarget);
@@ -274,19 +347,10 @@ export const App: React.FC = () => {
     onboardingOpen,
     settings.mediaAutoControl,
     settings.backgroundMode,
+    settings.accentPreset,
     settings.showNowPlaying,
     settings.mediaTarget,
   ]);
-
-  const cardIsLight =
-    settings.theme === 'light' || (settings.theme === 'system' && systemPrefersLight);
-  const pillIsLight =
-    settings.pillTheme === 'match'
-      ? cardIsLight
-      : settings.pillTheme === 'system'
-        ? systemPrefersLight
-        : settings.pillTheme === 'light';
-  const isLightTheme = mode === 'mini' ? pillIsLight : cardIsLight;
 
   // Follow Windows OS Light/Dark preference when theme is set to 'system'
   useEffect(() => {
@@ -296,11 +360,13 @@ export const App: React.FC = () => {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Sync resolved theme to document root + native Windows DWM chrome & tray menu
+  // Sync resolved theme, phase & timer font to document root + native Windows tray menu
   useEffect(() => {
-    document.documentElement.dataset.theme = isLightTheme ? 'light' : 'dark';
+    document.documentElement.dataset.theme = activeTheme;
+    document.documentElement.dataset.phase = snapshot.phase;
+    document.documentElement.dataset.timerFont = settings.timerFont ?? 'sans';
     hostBridge.syncResolvedTheme(isLightTheme);
-  }, [isLightTheme]);
+  }, [activeTheme, isLightTheme, snapshot.phase, settings.timerFont]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -331,10 +397,12 @@ export const App: React.FC = () => {
         updateSettings({ alwaysOnTop: !settingsRef.current.alwaysOnTop });
       } else if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
+        const nextIdx = (THEME_CYCLE.indexOf(activeTheme) + 1) % THEME_CYCLE.length;
+        const nextTheme = THEME_CYCLE[nextIdx];
         if (mode === 'mini') {
-          updateSettings({ pillTheme: isLightTheme ? 'dark' : 'light' });
+          updateSettings({ pillTheme: nextTheme });
         } else {
-          updateSettings({ theme: isLightTheme ? 'dark' : 'light' });
+          updateSettings({ theme: nextTheme });
         }
       } else if (e.key === ',') {
         e.preventDefault();
@@ -353,9 +421,8 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isLightTheme, mode, onboardingOpen, settingsOpen, switchMode, toggleTimer, updateSettings]);
+  }, [activeTheme, mode, onboardingOpen, settingsOpen, switchMode, toggleTimer, updateSettings]);
 
-  const phaseMeta = PHASE_META[snapshot.phase];
   const isRunning = snapshot.status === 'running';
 
   const activeBackgroundMode =
@@ -376,34 +443,46 @@ export const App: React.FC = () => {
       ? Math.max(0, Math.min(28, settings.pillBorderRadius ?? 16))
       : Math.max(0, Math.min(28, settings.cardBorderRadius ?? 8));
 
-  const coverRgb = mediaStatus?.coverRgb;
+  const activeOpacity =
+    mode === 'mini'
+      ? Math.max(55, Math.min(100, settings.pillOpacity ?? 100)) / 100
+      : Math.max(55, Math.min(100, settings.cardOpacity ?? 100)) / 100;
+
+  const coverMixBase =
+    activeTheme === 'paper'
+      ? '#f7f3ea'
+      : activeTheme === 'light'
+        ? '#f7f7fa'
+        : activeTheme === 'aurora'
+          ? '#0e1124'
+          : '#0f1015';
+
   const rootStyle = {
     '--win-radius': `${activeRadius}px`,
-    '--accent': isLightTheme ? phaseMeta.lightAccent : phaseMeta.accent,
+    '--win-opacity': activeOpacity,
+    '--accent': activeAccentHex,
     '--accent-glow':
       useCoverColor && coverRgb
         ? `rgba(${coverRgb}, ${isLightTheme ? 0.28 : 0.42})`
-        : isLightTheme
-          ? phaseMeta.lightGlow
-          : phaseMeta.glow,
+        : hasCustomFocusAccent
+          ? hexToRgba(activeAccentHex, isLightTheme ? 0.26 : 0.38)
+          : palette.glow,
     '--tint-top':
       useCoverColor && coverRgb
-        ? `rgba(${coverRgb}, ${isLightTheme ? 0.26 : 0.34})`
-        : isLightTheme
-          ? phaseMeta.lightTintTop
-          : phaseMeta.tintTop,
+        ? `rgba(${coverRgb}, ${isLightTheme ? 0.24 : 0.34})`
+        : hasCustomFocusAccent
+          ? hexToRgba(activeAccentHex, isLightTheme ? 0.20 : 0.26)
+          : palette.tintTop,
     '--tint-bottom':
       useCoverColor && coverRgb
-        ? `rgba(${coverRgb}, ${isLightTheme ? 0.18 : 0.18})`
-        : isLightTheme
-          ? phaseMeta.lightTintBottom
-          : phaseMeta.tintBottom,
+        ? `rgba(${coverRgb}, ${isLightTheme ? 0.16 : 0.20})`
+        : hasCustomFocusAccent
+          ? hexToRgba(activeAccentHex, isLightTheme ? 0.14 : 0.18)
+          : palette.tintBottom,
     '--surface':
       useCoverColor && coverRgb
-        ? `color-mix(in srgb, rgb(${coverRgb}) ${isLightTheme ? '12%' : '16%'}, ${isLightTheme ? '#f7f7fa' : '#0f1015'})`
-        : isLightTheme
-          ? phaseMeta.lightSurface
-          : phaseMeta.surface,
+        ? `color-mix(in srgb, rgb(${coverRgb}) ${isLightTheme ? '12%' : '18%'}, ${coverMixBase})`
+        : palette.surface,
   } as React.CSSProperties;
 
   if (mode === 'mini') {
@@ -413,6 +492,7 @@ export const App: React.FC = () => {
           className={`app-root mode-mini ${useBlurredCover ? 'has-blurred-cover' : ''}`}
           style={rootStyle}
         >
+          <div className="surface-layer" aria-hidden="true" />
           {useBlurredCover && mediaStatus?.thumbnailDataUrl && (
             <div
               className={`cover-backdrop cover-backdrop-mini ${isRunning ? 'is-running' : ''}`}
@@ -443,6 +523,7 @@ export const App: React.FC = () => {
         className={`app-root mode-card ${useBlurredCover ? 'has-blurred-cover' : ''}`}
         style={rootStyle}
       >
+      <div className="surface-layer" aria-hidden="true" />
       {useBlurredCover && mediaStatus?.thumbnailDataUrl && (
         <div
           className={`cover-backdrop ${isRunning ? 'is-running' : ''}`}
@@ -454,6 +535,12 @@ export const App: React.FC = () => {
         className={`ambient-backdrop ${isRunning ? 'is-running' : ''} ${useBlurredCover ? 'over-cover' : ''}`}
         aria-hidden="true"
       />
+      {activeTheme === 'aurora' && (
+        <AuroraRibbons overCover={useBlurredCover} isRunning={isRunning} />
+      )}
+      {activeTheme === 'paper' && (
+        <PaperScenery phase={snapshot.phase} overCover={useBlurredCover} isRunning={isRunning} />
+      )}
       <ResizeHandles onResizeStart={(edge) => hostBridge.startWindowResize(edge)} />
 
       <TitleBar

@@ -812,8 +812,17 @@ internal sealed class MainWindow : Window
 
     private static bool ResolveInitialLightTheme(string? themeSetting)
     {
-        if (string.Equals(themeSetting, "light", StringComparison.OrdinalIgnoreCase)) return true;
-        if (string.Equals(themeSetting, "dark", StringComparison.OrdinalIgnoreCase)) return false;
+        if (string.Equals(themeSetting, "light", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(themeSetting, "paper", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(themeSetting, "dark", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(themeSetting, "aurora", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
 
         try
         {

@@ -147,29 +147,27 @@ internal sealed class TrayManager : IDisposable
         // Elapsed fraction (0.0 -> 1.0, filling clockwise from 12 o'clock just like the in-app ring)
         float elapsed = (float)Math.Clamp(state.Progress, 0.0, 1.0);
         int step = idle ? -1 : (int)Math.Round(elapsed * 48f);
+        var normalizedHex = NormalizeHex(state.AccentHex);
 
-        var iconKey = $"{state.Phase}:{state.Status}:{step}";
+        var iconKey = $"{state.Phase}:{state.Status}:{step}:{normalizedHex}";
         if (iconKey == _currentIconKey) return;
         _currentIconKey = iconKey;
 
         Icon nextTrayIcon;
         Icon nextWindowIcon;
 
-        if (idle && state.Phase == "focus" && _embeddedAppIcon is not null)
+        bool isDefaultFocusHex = string.IsNullOrEmpty(normalizedHex) || normalizedHex == "#ff5d47";
+        if (idle && state.Phase == "focus" && isDefaultFocusHex && _embeddedAppIcon is not null)
         {
             nextTrayIcon = (Icon)_embeddedAppIcon.Clone();
             nextWindowIcon = (Icon)_embeddedAppIcon.Clone();
         }
         else
         {
-            var (accent, leafColor) = state.Phase switch
-            {
-                "shortBreak" => (Color.FromArgb(52, 211, 153), Color.FromArgb(187, 247, 208)),
-                "longBreak" => (Color.FromArgb(129, 140, 248), Color.FromArgb(52, 211, 153)),
-                _ => (Color.FromArgb(255, 93, 71), Color.FromArgb(52, 211, 153)),
-            };
+            var (defaultAccent, leafColor) = GetPhaseColors(state.Phase);
+            var accent = TryParseHexColor(normalizedHex, out var parsed) ? parsed : defaultAccent;
 
-            // When idle on Break/Rest, show the signature 75% arc; when running/paused, fill clockwise from 0% -> 100%
+            // When idle on Break/Rest or custom theme/accent, show the signature 75% arc; when active, fill 0% -> 100%
             float arcFraction = idle ? 0.75f : step / 48f;
 
             nextTrayIcon = CreateDynamicSquircleIcon(accent, leafColor, arcFraction, paused, size: 32);
@@ -242,6 +240,28 @@ internal sealed class TrayManager : IDisposable
         "longBreak" => (Color.FromArgb(129, 140, 248), Color.FromArgb(52, 211, 153)),
         _ => (Color.FromArgb(255, 93, 71), Color.FromArgb(52, 211, 153)),
     };
+
+    private static string NormalizeHex(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return string.Empty;
+        var s = hex.Trim().ToLowerInvariant();
+        if (!s.StartsWith('#')) s = "#" + s;
+        return s.Length == 7 ? s : string.Empty;
+    }
+
+    private static bool TryParseHexColor(string? hex, out Color color)
+    {
+        color = default;
+        if (string.IsNullOrEmpty(hex) || hex.Length != 7 || hex[0] != '#') return false;
+        if (byte.TryParse(hex.AsSpan(1, 2), System.Globalization.NumberStyles.HexNumber, null, out byte r) &&
+            byte.TryParse(hex.AsSpan(3, 2), System.Globalization.NumberStyles.HexNumber, null, out byte g) &&
+            byte.TryParse(hex.AsSpan(5, 2), System.Globalization.NumberStyles.HexNumber, null, out byte b))
+        {
+            color = Color.FromArgb(255, r, g, b);
+            return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// Renders Gojeh's flat 2D squircle + tomato + live progress arc matching gojeh.ico.

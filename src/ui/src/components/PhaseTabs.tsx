@@ -1,5 +1,6 @@
 import React from 'react';
 import { Phase, PHASE_META } from '../engine/types';
+import { CoffeeIcon, MoonIcon, TomatoMark } from './Icons';
 
 interface PhaseTabsProps {
   current: Phase;
@@ -7,6 +8,17 @@ interface PhaseTabsProps {
 }
 
 const PHASES: Phase[] = ['focus', 'shortBreak', 'longBreak'];
+
+function renderPhaseIcon(phase: Phase) {
+  switch (phase) {
+    case 'focus':
+      return <TomatoMark size={13} />;
+    case 'shortBreak':
+      return <CoffeeIcon size={13} />;
+    case 'longBreak':
+      return <MoonIcon size={13} />;
+  }
+}
 
 export const PhaseTabs: React.FC<PhaseTabsProps> = ({ current, onSelect }) => {
   return (
@@ -20,7 +32,10 @@ export const PhaseTabs: React.FC<PhaseTabsProps> = ({ current, onSelect }) => {
             className={`phase-tab ${active ? 'is-active' : ''}`}
             onClick={() => onSelect(phase)}
           >
-            {PHASE_META[phase].shortLabel}
+            <span className={`phase-tab-icon phase-tab-icon-${phase}`} aria-hidden="true">
+              {renderPhaseIcon(phase)}
+            </span>
+            <span>{PHASE_META[phase].shortLabel}</span>
           </button>
         );
       })}

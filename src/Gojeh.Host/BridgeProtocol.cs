@@ -41,11 +41,15 @@ internal sealed class GojehSettings
     public bool MediaAutoControl { get; set; } = true;
     public string MediaTarget { get; set; } = "spotify";
     public string BackgroundMode { get; set; } = "phase"; // "phase" | "blurredCover" | "coverColor"
-    public string Theme { get; set; } = "dark"; // "dark" | "light" | "system"
-    public string PillTheme { get; set; } = "match"; // "match" | "dark" | "light" | "system"
+    public string Theme { get; set; } = "dark"; // "dark" | "light" | "system" | "aurora" | "paper"
+    public string PillTheme { get; set; } = "match"; // "match" | "dark" | "light" | "system" | "aurora" | "paper"
     public string PillBackgroundMode { get; set; } = "match"; // "match" | "phase" | "blurredCover" | "coverColor"
     public int CardBorderRadius { get; set; } = 8; // 0..28 logical px
     public int PillBorderRadius { get; set; } = 16; // 0..28 logical px (full capsule at ~23+)
+    public int CardOpacity { get; set; } = 100; // 55..100 percent
+    public int PillOpacity { get; set; } = 100; // 55..100 percent
+    public string AccentPreset { get; set; } = "theme";
+    public string TimerFont { get; set; } = "sans"; // "sans" | "rounded" | "mono"
     public bool ShowNowPlaying { get; set; } = true;
     public bool NowPlayingCollapsed { get; set; } = false;
     public bool AutoCheckUpdates { get; set; } = true;
@@ -92,6 +96,7 @@ internal sealed class TrayUpdatePayload
     public string FormattedTime { get; set; } = "25:00";
     public int TodayCount { get; set; }
     public double Progress { get; set; }
+    public string? AccentHex { get; set; }
 }
 
 internal sealed class NotifyPayload

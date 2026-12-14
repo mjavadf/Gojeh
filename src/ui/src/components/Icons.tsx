@@ -1,4 +1,5 @@
 import React from 'react';
+import { Phase } from '../engine/types';
 
 interface IconProps {
   size?: number;
@@ -259,3 +260,197 @@ export const ChevronUpIcon: React.FC<IconProps> = ({ size = 12 }) => (
     <polyline points="18 15 12 9 6 15" />
   </svg>
 );
+
+export const CoffeeIcon: React.FC<IconProps> = ({ size = 13 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+    <path d="M4 8h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Z" />
+    <line x1="8" y1="2.5" x2="8" y2="5" />
+    <line x1="12" y1="2.5" x2="12" y2="5" />
+  </svg>
+);
+
+export const MoonIcon: React.FC<IconProps> = ({ size = 13 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z" />
+  </svg>
+);
+
+export const ClockIcon: React.FC<IconProps> = ({ size = 13 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9" />
+    <polyline points="12 7 12 12 15.5 14" />
+  </svg>
+);
+
+export const PaletteIcon: React.FC<IconProps> = ({ size = 13 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4a5 5 0 0 0 5-5c0-2.2-4-4-9-4Z" />
+    <circle cx="8" cy="10" r="1" fill="currentColor" stroke="none" />
+    <circle cx="11.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="16" cy="8.5" r="1" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const SlidersIcon: React.FC<IconProps> = ({ size = 13 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <line x1="4" y1="7" x2="20" y2="7" />
+    <circle cx="9" cy="7" r="2" fill="currentColor" stroke="none" />
+    <line x1="4" y1="17" x2="20" y2="17" />
+    <circle cx="15" cy="17" r="2" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+/**
+ * Slow GPU-composited aurora ribbons behind Aurora Glass surfaces.
+ */
+export const AuroraRibbons: React.FC<{ overCover?: boolean; isRunning?: boolean }> = ({
+  overCover = false,
+  isRunning = false,
+}) => (
+  <div
+    className={`aurora-ribbons ${overCover ? 'over-cover' : ''} ${isRunning ? 'is-running' : ''}`}
+    aria-hidden="true"
+  >
+    <span className="aurora-band aurora-band-a" />
+    <span className="aurora-band aurora-band-b" />
+  </div>
+);
+
+/**
+ * Tactile minimalist paper-cut hills, phase-aware sky (sun / morning mist / twilight moon),
+ * and pine silhouettes rendered behind the timer on the Paper Ember theme.
+ */
+export const PaperScenery: React.FC<{
+  phase: Phase;
+  overCover?: boolean;
+  isRunning?: boolean;
+}> = ({ phase, overCover = false, isRunning = false }) => {
+  const isRest = phase === 'longBreak';
+  return (
+    <div
+      className={`paper-scenery ${overCover ? 'over-cover' : ''} ${isRunning ? 'is-running' : ''}`}
+      aria-hidden="true"
+    >
+      <svg
+        className="paper-scenery-svg"
+        viewBox="0 0 340 520"
+        preserveAspectRatio="xMidYMax slice"
+        fill="none"
+      >
+        <defs>
+          <radialGradient id="paperSunGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="var(--paper-sun)" stopOpacity="0.62" />
+            <stop offset="68%" stopColor="var(--paper-sun)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--paper-sun)" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="paperHillFar" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--paper-hill-far)" stopOpacity="0.54" />
+            <stop offset="100%" stopColor="var(--paper-hill-far)" stopOpacity="0.16" />
+          </linearGradient>
+          <linearGradient id="paperHillNear" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--paper-hill-near)" stopOpacity="0.48" />
+            <stop offset="100%" stopColor="var(--paper-hill-near)" stopOpacity="0.10" />
+          </linearGradient>
+        </defs>
+
+        {/* Celestial body: warm sun on Focus/Break, calm twilight crescent moon + stars on Rest */}
+        <circle cx="272" cy="146" r="58" fill="url(#paperSunGlow)" />
+        {isRest ? (
+          <g>
+            <path
+              d="M279 131 A16 16 0 1 0 286 156 A12.5 12.5 0 1 1 279 131 Z"
+              fill="var(--paper-sun)"
+              opacity="0.72"
+            />
+            <circle cx="236" cy="126" r="1.7" fill="var(--paper-tree)" opacity="0.34" />
+            <circle cx="304" cy="118" r="1.4" fill="var(--paper-tree)" opacity="0.28" />
+            <circle cx="294" cy="176" r="1.2" fill="var(--paper-tree)" opacity="0.26" />
+          </g>
+        ) : (
+          <circle cx="272" cy="146" r="19" fill="var(--paper-sun)" opacity="0.44" />
+        )}
+
+        {/* Distant rolling ridge */}
+        <path
+          d="M-10 340 Q 52 292, 128 318 T 274 304 Q 312 298, 350 322 L 350 520 L -10 520 Z"
+          fill="url(#paperHillFar)"
+        />
+
+        {/* Near warm hill */}
+        <path
+          d="M-10 374 Q 76 346, 166 368 T 350 356 L 350 520 L -10 520 Z"
+          fill="url(#paperHillNear)"
+        />
+
+        {/* Minimalist left pine cluster */}
+        <g fill="var(--paper-tree)" opacity="0.34">
+          <path d="M26 328 L16 348 L21 348 L13 365 L19 365 L10 384 L42 384 L33 365 L39 365 L31 348 L36 348 Z" />
+          <rect x="24.5" y="384" width="3" height="8" rx="1" />
+          <path d="M52 344 L44 360 L48 360 L42 374 L46 374 L39 388 L65 388 L58 374 L62 374 L56 360 L60 360 Z" />
+          <rect x="50.8" y="388" width="2.4" height="6" rx="1" />
+          <path d="M8 352 L1 366 L5 366 L-1 380 L17 380 L11 366 L15 366 Z" />
+        </g>
+
+        {/* Minimalist right pine cluster */}
+        <g fill="var(--paper-tree)" opacity="0.34">
+          <path d="M312 324 L302 344 L307 344 L299 362 L305 362 L296 382 L328 382 L319 362 L325 362 L317 344 L322 344 Z" />
+          <rect x="310.5" y="382" width="3" height="8" rx="1" />
+          <path d="M286 342 L279 357 L283 357 L277 371 L281 371 L274 385 L298 385 L291 371 L295 371 L289 357 L293 357 Z" />
+          <rect x="284.8" y="385" width="2.4" height="6" rx="1" />
+          <path d="M332 348 L325 363 L329 363 L323 378 L341 378 L335 363 L339 363 Z" />
+        </g>
+      </svg>
+    </div>
+  );
+};

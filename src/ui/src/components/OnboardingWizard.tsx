@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BackgroundMode, GojehSettings, MediaStatus } from '../engine/types';
 import { TomatoMark } from './Icons';
+import { CardThemePicker } from './ThemePicker';
 
 interface OnboardingWizardProps {
   open: boolean;
@@ -210,29 +211,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                 <p>Preview updates live behind this card.</p>
               </div>
 
-              <div className="segmented segmented-full">
-                <button
-                  type="button"
-                  className={settings.theme === 'dark' ? 'is-active' : ''}
-                  onClick={() => onChange({ theme: 'dark' })}
-                >
-                  Dark
-                </button>
-                <button
-                  type="button"
-                  className={settings.theme === 'light' ? 'is-active' : ''}
-                  onClick={() => onChange({ theme: 'light' })}
-                >
-                  Light
-                </button>
-                <button
-                  type="button"
-                  className={settings.theme === 'system' ? 'is-active' : ''}
-                  onClick={() => onChange({ theme: 'system' })}
-                >
-                  System
-                </button>
-              </div>
+              <CardThemePicker
+                value={settings.theme}
+                onChange={(theme) => onChange({ theme })}
+              />
 
               <div className="backdrop-cards">
                 {BACKDROP_OPTIONS.map((opt) => {

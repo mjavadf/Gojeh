@@ -163,6 +163,7 @@ class HostBridge {
     formattedTime: string;
     todayCount: number;
     progress: number;
+    accentHex?: string;
   }): void {
     this.post('tray:update', payload);
   }

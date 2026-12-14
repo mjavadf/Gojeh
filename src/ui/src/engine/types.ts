@@ -8,9 +8,45 @@ export type BackgroundMode = 'phase' | 'blurredCover' | 'coverColor';
 
 export type PillBackgroundMode = 'match' | BackgroundMode;
 
-export type ThemeMode = 'dark' | 'light' | 'system';
+export type ResolvedTheme = 'dark' | 'light' | 'aurora' | 'paper';
+
+export type ThemeMode = 'dark' | 'light' | 'system' | 'aurora' | 'paper';
 
 export type PillThemeMode = 'match' | ThemeMode;
+
+export type AccentPreset =
+  | 'theme'
+  | 'tomato'
+  | 'coral'
+  | 'matcha'
+  | 'amber'
+  | 'lavender'
+  | 'sky'
+  | 'cover';
+
+export type TimerFont = 'sans' | 'rounded' | 'mono';
+
+export interface AccentSwatch {
+  id: AccentPreset;
+  label: string;
+  hex?: string;
+  lightHex?: string;
+}
+
+export const ACCENT_SWATCHES: AccentSwatch[] = [
+  { id: 'theme', label: 'Theme default' },
+  { id: 'tomato', label: 'Tomato', hex: '#ff5d47', lightHex: '#d94836' },
+  { id: 'coral', label: 'Rose Coral', hex: '#ff5b7f', lightHex: '#db3c66' },
+  { id: 'matcha', label: 'Matcha', hex: '#34d399', lightHex: '#1f8a65' },
+  { id: 'amber', label: 'Amber', hex: '#f59e0b', lightHex: '#c97706' },
+  { id: 'lavender', label: 'Lavender', hex: '#8b6cff', lightHex: '#6c4ee8' },
+  { id: 'sky', label: 'Sky', hex: '#38bdf8', lightHex: '#2579b8' },
+  { id: 'cover', label: 'Match album cover' },
+];
+
+export function isLightSurfaceTheme(theme: ResolvedTheme): boolean {
+  return theme === 'light' || theme === 'paper';
+}
 
 export type ChimePreset = 'triad' | 'bell' | 'marimba' | 'minimal' | 'custom';
 
@@ -58,6 +94,10 @@ export interface GojehSettings {
   pillBackgroundMode: PillBackgroundMode;
   cardBorderRadius: number;
   pillBorderRadius: number;
+  cardOpacity: number; // 55..100
+  pillOpacity: number; // 55..100
+  accentPreset: AccentPreset;
+  timerFont: TimerFont;
   showNowPlaying: boolean;
   nowPlayingCollapsed: boolean;
   autoCheckUpdates: boolean;
@@ -108,70 +148,133 @@ export const DEFAULT_SETTINGS: GojehSettings = {
   pillBackgroundMode: 'match',
   cardBorderRadius: 8,
   pillBorderRadius: 16,
+  cardOpacity: 100,
+  pillOpacity: 100,
+  accentPreset: 'theme',
+  timerFont: 'sans',
   showNowPlaying: true,
   nowPlayingCollapsed: false,
   autoCheckUpdates: true,
   onboardingCompleted: false,
 };
 
+export interface PhasePalette {
+  accent: string;
+  glow: string;
+  tintTop: string;
+  tintBottom: string;
+  surface: string;
+}
+
 export const PHASE_META: Record<
   Phase,
   {
     label: string;
     shortLabel: string;
-    accent: string;
-    glow: string;
-    tintTop: string;
-    tintBottom: string;
-    surface: string;
-    lightAccent: string;
-    lightGlow: string;
-    lightTintTop: string;
-    lightTintBottom: string;
-    lightSurface: string;
+    palettes: Record<ResolvedTheme, PhasePalette>;
   }
 > = {
   focus: {
     label: 'Focus',
     shortLabel: 'Focus',
-    accent: '#ff5d47',
-    glow: 'rgba(255, 93, 71, 0.36)',
-    tintTop: 'rgba(235, 58, 42, 0.25)',
-    tintBottom: 'rgba(165, 24, 34, 0.16)',
-    surface: '#150d10',
-    lightAccent: '#e84935',
-    lightGlow: 'rgba(232, 73, 53, 0.24)',
-    lightTintTop: 'rgba(255, 115, 92, 0.26)',
-    lightTintBottom: 'rgba(255, 168, 150, 0.22)',
-    lightSurface: '#fdf4f2',
+    palettes: {
+      dark: {
+        accent: '#ff5d47',
+        glow: 'rgba(255, 93, 71, 0.36)',
+        tintTop: 'rgba(235, 58, 42, 0.25)',
+        tintBottom: 'rgba(165, 24, 34, 0.16)',
+        surface: '#150d10',
+      },
+      light: {
+        accent: '#e84935',
+        glow: 'rgba(232, 73, 53, 0.24)',
+        tintTop: 'rgba(255, 115, 92, 0.26)',
+        tintBottom: 'rgba(255, 168, 150, 0.22)',
+        surface: '#fdf4f2',
+      },
+      aurora: {
+        accent: '#ff5b6e',
+        glow: 'rgba(255, 91, 110, 0.38)',
+        tintTop: 'rgba(255, 91, 110, 0.30)',
+        tintBottom: 'rgba(139, 108, 255, 0.28)',
+        surface: '#14162e',
+      },
+      paper: {
+        accent: '#d14a3a',
+        glow: 'rgba(209, 74, 58, 0.25)',
+        tintTop: 'rgba(209, 74, 58, 0.16)',
+        tintBottom: 'rgba(227, 185, 146, 0.24)',
+        surface: '#fff9f1',
+      },
+    },
   },
   shortBreak: {
     label: 'Short Break',
     shortLabel: 'Break',
-    accent: '#34d399',
-    glow: 'rgba(52, 211, 153, 0.32)',
-    tintTop: 'rgba(34, 197, 138, 0.22)',
-    tintBottom: 'rgba(14, 122, 92, 0.14)',
-    surface: '#0c1512',
-    lightAccent: '#10b981',
-    lightGlow: 'rgba(16, 185, 129, 0.22)',
-    lightTintTop: 'rgba(52, 211, 153, 0.24)',
-    lightTintBottom: 'rgba(110, 231, 183, 0.20)',
-    lightSurface: '#f1fbf7',
+    palettes: {
+      dark: {
+        accent: '#34d399',
+        glow: 'rgba(52, 211, 153, 0.32)',
+        tintTop: 'rgba(34, 197, 138, 0.22)',
+        tintBottom: 'rgba(14, 122, 92, 0.14)',
+        surface: '#0c1512',
+      },
+      light: {
+        accent: '#10b981',
+        glow: 'rgba(16, 185, 129, 0.22)',
+        tintTop: 'rgba(52, 211, 153, 0.24)',
+        tintBottom: 'rgba(110, 231, 183, 0.20)',
+        surface: '#f1fbf7',
+      },
+      aurora: {
+        accent: '#2edac3',
+        glow: 'rgba(46, 218, 195, 0.34)',
+        tintTop: 'rgba(46, 218, 195, 0.28)',
+        tintBottom: 'rgba(72, 118, 255, 0.26)',
+        surface: '#0e182a',
+      },
+      paper: {
+        accent: '#3e8b6d',
+        glow: 'rgba(62, 139, 109, 0.22)',
+        tintTop: 'rgba(62, 139, 109, 0.15)',
+        tintBottom: 'rgba(216, 206, 184, 0.22)',
+        surface: '#f8faf4',
+      },
+    },
   },
   longBreak: {
     label: 'Long Break',
     shortLabel: 'Rest',
-    accent: '#818cf8',
-    glow: 'rgba(129, 140, 248, 0.34)',
-    tintTop: 'rgba(108, 118, 246, 0.24)',
-    tintBottom: 'rgba(67, 56, 180, 0.16)',
-    surface: '#0e101a',
-    lightAccent: '#6366f1',
-    lightGlow: 'rgba(99, 102, 241, 0.24)',
-    lightTintTop: 'rgba(129, 140, 248, 0.26)',
-    lightTintBottom: 'rgba(165, 180, 252, 0.22)',
-    lightSurface: '#f3f4fe',
+    palettes: {
+      dark: {
+        accent: '#818cf8',
+        glow: 'rgba(129, 140, 248, 0.34)',
+        tintTop: 'rgba(108, 118, 246, 0.24)',
+        tintBottom: 'rgba(67, 56, 180, 0.16)',
+        surface: '#0e101a',
+      },
+      light: {
+        accent: '#6366f1',
+        glow: 'rgba(99, 102, 241, 0.24)',
+        tintTop: 'rgba(129, 140, 248, 0.26)',
+        tintBottom: 'rgba(165, 180, 252, 0.22)',
+        surface: '#f3f4fe',
+      },
+      aurora: {
+        accent: '#8b6cff',
+        glow: 'rgba(139, 108, 255, 0.36)',
+        tintTop: 'rgba(139, 108, 255, 0.32)',
+        tintBottom: 'rgba(56, 189, 248, 0.24)',
+        surface: '#121230',
+      },
+      paper: {
+        accent: '#4a7dba',
+        glow: 'rgba(74, 125, 186, 0.22)',
+        tintTop: 'rgba(74, 125, 186, 0.16)',
+        tintBottom: 'rgba(214, 208, 198, 0.22)',
+        surface: '#f5f7fa',
+      },
+    },
   },
 };
 

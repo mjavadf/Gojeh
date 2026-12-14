@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ChimePreset, GojehSettings, MediaStatus, UpdateState } from '../engine/types';
-import { CloseIcon } from './Icons';
+import {
+  ACCENT_SWATCHES,
+  ChimePreset,
+  GojehSettings,
+  MediaStatus,
+  TimerFont,
+  UpdateState,
+} from '../engine/types';
+import { ClockIcon, CloseIcon, MusicNoteIcon, PaletteIcon, SlidersIcon } from './Icons';
+import { CardThemePicker, PillThemePicker } from './ThemePicker';
 
 interface SettingsDrawerProps {
   open: boolean;
@@ -110,6 +118,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               className={`settings-tab ${activeTab === tab.id ? 'is-active' : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
+              <span className="settings-tab-icon" aria-hidden="true">
+                {tab.id === 'timer' && <ClockIcon size={12} />}
+                {tab.id === 'look' && <PaletteIcon size={12} />}
+                {tab.id === 'music' && <MusicNoteIcon size={12} />}
+                {tab.id === 'system' && <SlidersIcon size={12} />}
+              </span>
               <span>{tab.label}</span>
               {tab.id === 'system' && hasUpdateAvailable && (
                 <span className="tab-badge-dot" aria-hidden="true" />
@@ -276,29 +290,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 <>
                   <div className="setting-col">
                     <span className="sub-label">Card theme</span>
-                    <div className="segmented segmented-full">
-                      <button
-                        type="button"
-                        className={settings.theme === 'dark' ? 'is-active' : ''}
-                        onClick={() => onChange({ theme: 'dark' })}
-                      >
-                        Dark
-                      </button>
-                      <button
-                        type="button"
-                        className={settings.theme === 'light' ? 'is-active' : ''}
-                        onClick={() => onChange({ theme: 'light' })}
-                      >
-                        Light
-                      </button>
-                      <button
-                        type="button"
-                        className={settings.theme === 'system' ? 'is-active' : ''}
-                        onClick={() => onChange({ theme: 'system' })}
-                      >
-                        System
-                      </button>
-                    </div>
+                    <CardThemePicker
+                      value={settings.theme}
+                      onChange={(theme) => onChange({ theme })}
+                    />
                   </div>
 
                   <div className="setting-col">
@@ -328,6 +323,53 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     </div>
                   </div>
 
+                  <div className="setting-col">
+                    <span className="sub-label">Focus accent</span>
+                    <div className="accent-swatches" role="radiogroup" aria-label="Focus accent color">
+                      {ACCENT_SWATCHES.map((swatch) => {
+                        const active = (settings.accentPreset ?? 'theme') === swatch.id;
+                        const isSpecial = swatch.id === 'theme' || swatch.id === 'cover';
+                        return (
+                          <button
+                            key={swatch.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            aria-label={swatch.label}
+                            title={swatch.label}
+                            className={`accent-swatch ${active ? 'is-active' : ''} ${
+                              isSpecial ? `accent-swatch-${swatch.id}` : ''
+                            }`}
+                            style={swatch.hex ? { background: swatch.hex } : undefined}
+                            onClick={() => onChange({ accentPreset: swatch.id })}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="setting-col">
+                    <span className="sub-label">Timer font</span>
+                    <div className="segmented segmented-full">
+                      {(
+                        [
+                          { id: 'sans', label: 'Modern' },
+                          { id: 'rounded', label: 'Rounded' },
+                          { id: 'mono', label: 'Mono' },
+                        ] as { id: TimerFont; label: string }[]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={(settings.timerFont ?? 'sans') === opt.id ? 'is-active' : ''}
+                          onClick={() => onChange({ timerFont: opt.id })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="radius-control">
                     <div className="radius-label-row">
                       <span>Card corner radius</span>
@@ -349,41 +391,33 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       aria-label="App corner radius"
                     />
                   </div>
+
+                  <div className="radius-control">
+                    <div className="radius-label-row">
+                      <span>Card opacity</span>
+                      <span className="radius-value">{settings.cardOpacity ?? 100}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={55}
+                      max={100}
+                      step={5}
+                      value={settings.cardOpacity ?? 100}
+                      onChange={(e) =>
+                        onChange({ cardOpacity: parseInt(e.target.value, 10) })
+                      }
+                      aria-label="App card opacity"
+                    />
+                  </div>
                 </>
               ) : (
                 <>
                   <div className="setting-col">
                     <span className="sub-label">Pill theme</span>
-                    <div className="segmented segmented-four">
-                      <button
-                        type="button"
-                        className={settings.pillTheme === 'match' ? 'is-active' : ''}
-                        onClick={() => onChange({ pillTheme: 'match' })}
-                      >
-                        Match
-                      </button>
-                      <button
-                        type="button"
-                        className={settings.pillTheme === 'dark' ? 'is-active' : ''}
-                        onClick={() => onChange({ pillTheme: 'dark' })}
-                      >
-                        Dark
-                      </button>
-                      <button
-                        type="button"
-                        className={settings.pillTheme === 'light' ? 'is-active' : ''}
-                        onClick={() => onChange({ pillTheme: 'light' })}
-                      >
-                        Light
-                      </button>
-                      <button
-                        type="button"
-                        className={settings.pillTheme === 'system' ? 'is-active' : ''}
-                        onClick={() => onChange({ pillTheme: 'system' })}
-                      >
-                        System
-                      </button>
-                    </div>
+                    <PillThemePicker
+                      value={settings.pillTheme}
+                      onChange={(pillTheme) => onChange({ pillTheme })}
+                    />
                   </div>
 
                   <div className="setting-col">
@@ -448,9 +482,27 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     />
                   </div>
 
+                  <div className="radius-control">
+                    <div className="radius-label-row">
+                      <span>Pill opacity</span>
+                      <span className="radius-value">{settings.pillOpacity ?? 100}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={55}
+                      max={100}
+                      step={5}
+                      value={settings.pillOpacity ?? 100}
+                      onChange={(e) =>
+                        onChange({ pillOpacity: parseInt(e.target.value, 10) })
+                      }
+                      aria-label="Mini pill opacity"
+                    />
+                  </div>
+
                   <p className="look-tip">
-                    Tip: Set Pill theme to <strong>Dark</strong> to blend with a dark Windows
-                    taskbar while keeping the main card Light.
+                    Tip: Lower Pill opacity or pick <strong>Aurora</strong> to let your desktop
+                    peek softly through the floating timer.
                   </p>
                 </>
               )}
