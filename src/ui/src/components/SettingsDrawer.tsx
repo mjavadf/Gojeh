@@ -2,12 +2,28 @@ import React, { useEffect, useState } from 'react';
 import {
   ACCENT_SWATCHES,
   ChimePreset,
+  getThemeLook,
   GojehSettings,
+  hexToRgba,
+  isLightSurfaceTheme,
   MediaStatus,
+  Phase,
+  PHASE_META,
+  ResolvedTheme,
+  resolveFocusAccentHex,
+  ThemeLookProfile,
   TimerFont,
   UpdateState,
 } from '../engine/types';
-import { ClockIcon, CloseIcon, MusicNoteIcon, PaletteIcon, SlidersIcon } from './Icons';
+import {
+  ClockIcon,
+  CloseIcon,
+  ExpandIcon,
+  MusicNoteIcon,
+  PaletteIcon,
+  PauseIcon,
+  SlidersIcon,
+} from './Icons';
 import { CardThemePicker, PillThemePicker } from './ThemePicker';
 
 interface SettingsDrawerProps {
@@ -17,7 +33,12 @@ interface SettingsDrawerProps {
   mediaStatus: MediaStatus | null;
   updateState: UpdateState;
   hasCustomChime: boolean;
+  resolvedCardTheme: ResolvedTheme;
+  resolvedPillTheme: ResolvedTheme;
+  activePhase: Phase;
+  formattedTime: string;
   onChange: (patch: Partial<GojehSettings>) => void;
+  onUpdateThemeLook: (theme: ResolvedTheme, patch: Partial<ThemeLookProfile>) => void;
   onRefreshMediaStatus: () => void;
   onPickCustomChime: () => void;
   onTestSound: (presetOverride?: ChimePreset) => void;
@@ -48,6 +69,18 @@ const CHIME_PRESETS: { id: ChimePreset; label: string }[] = [
   { id: 'custom', label: 'Custom' },
 ];
 
+const THEME_LABELS: Record<ResolvedTheme, string> = {
+  dark: 'Dark',
+  light: 'Light',
+  aurora: 'Aurora',
+  paper: 'Paper',
+};
+
+const PREVIEW_RING_SIZE = 22;
+const PREVIEW_RING_STROKE = 2.4;
+const PREVIEW_RING_R = (PREVIEW_RING_SIZE - PREVIEW_RING_STROKE * 2) / 2;
+const PREVIEW_RING_C = 2 * Math.PI * PREVIEW_RING_R;
+
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   open,
   settings,
@@ -55,7 +88,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   mediaStatus,
   updateState,
   hasCustomChime,
+  resolvedCardTheme,
+  resolvedPillTheme,
+  activePhase,
+  formattedTime,
   onChange,
+  onUpdateThemeLook,
   onRefreshMediaStatus,
   onPickCustomChime,
   onTestSound,
@@ -99,6 +137,57 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   };
 
   const hasUpdateAvailable = updateState.status === 'available';
+
+  const cardLook = getThemeLook(settings, resolvedCardTheme);
+  const pillLook = getThemeLook(settings, resolvedPillTheme);
+
+  // Compute live Mini Pill preview tokens matching App.tsx 1:1
+  const pillPreviewPalette = PHASE_META[activePhase].palettes[resolvedPillTheme];
+  const pillPreviewIsLight = isLightSurfaceTheme(resolvedPillTheme);
+  const pillPreviewBgMode =
+    pillLook.pillBackgroundMode === 'match' ? cardLook.backgroundMode : pillLook.pillBackgroundMode;
+  const pillPreviewUseBlur =
+    pillPreviewBgMode === 'blurredCover' &&
+    Boolean(mediaStatus?.detected && mediaStatus.thumbnailDataUrl);
+  const pillPreviewUseCoverColor =
+    pillPreviewBgMode === 'coverColor' && Boolean(mediaStatus?.detected && mediaStatus.coverRgb);
+  const pillPreviewCoverRgb = mediaStatus?.coverRgb;
+  const pillPreviewAccent =
+    activePhase === 'focus'
+      ? resolveFocusAccentHex(
+          pillLook.accentPreset,
+          pillPreviewPalette.accent,
+          pillPreviewIsLight,
+          pillPreviewCoverRgb,
+        )
+      : pillPreviewPalette.accent;
+  const pillPreviewMixBase =
+    resolvedPillTheme === 'paper'
+      ? '#f7f3ea'
+      : resolvedPillTheme === 'light'
+        ? '#f7f7fa'
+        : resolvedPillTheme === 'aurora'
+          ? '#0e1124'
+          : '#0f1015';
+  const pillPreviewRadius = Math.max(0, Math.min(28, pillLook.pillBorderRadius));
+  const pillPreviewOpacity = Math.max(55, Math.min(100, pillLook.pillOpacity)) / 100;
+  const pillPreviewStyle = {
+    '--win-radius': `${pillPreviewRadius}px`,
+    '--win-opacity': pillPreviewOpacity,
+    '--accent': pillPreviewAccent,
+    '--accent-glow':
+      pillPreviewUseCoverColor && pillPreviewCoverRgb
+        ? `rgba(${pillPreviewCoverRgb}, ${pillPreviewIsLight ? 0.28 : 0.42})`
+        : hexToRgba(pillPreviewAccent, pillPreviewIsLight ? 0.26 : 0.38),
+    '--tint-top':
+      pillPreviewUseCoverColor && pillPreviewCoverRgb
+        ? `rgba(${pillPreviewCoverRgb}, ${pillPreviewIsLight ? 0.24 : 0.34})`
+        : pillPreviewPalette.tintTop,
+    '--surface':
+      pillPreviewUseCoverColor && pillPreviewCoverRgb
+        ? `color-mix(in srgb, rgb(${pillPreviewCoverRgb}) ${pillPreviewIsLight ? '12%' : '18%'}, ${pillPreviewMixBase})`
+        : pillPreviewPalette.surface,
+  } as React.CSSProperties;
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -297,26 +386,33 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   </div>
 
                   <div className="setting-col">
-                    <span className="sub-label">Card background</span>
+                    <div className="sub-label-row">
+                      <span className="sub-label">Card background</span>
+                      <span className="profile-tag">Saved for {THEME_LABELS[resolvedCardTheme]}</span>
+                    </div>
                     <div className="segmented segmented-full">
                       <button
                         type="button"
-                        className={settings.backgroundMode === 'phase' ? 'is-active' : ''}
-                        onClick={() => onChange({ backgroundMode: 'phase' })}
+                        className={cardLook.backgroundMode === 'phase' ? 'is-active' : ''}
+                        onClick={() => onUpdateThemeLook(resolvedCardTheme, { backgroundMode: 'phase' })}
                       >
                         Phase
                       </button>
                       <button
                         type="button"
-                        className={settings.backgroundMode === 'blurredCover' ? 'is-active' : ''}
-                        onClick={() => onChange({ backgroundMode: 'blurredCover' })}
+                        className={cardLook.backgroundMode === 'blurredCover' ? 'is-active' : ''}
+                        onClick={() =>
+                          onUpdateThemeLook(resolvedCardTheme, { backgroundMode: 'blurredCover' })
+                        }
                       >
                         Blur Cover
                       </button>
                       <button
                         type="button"
-                        className={settings.backgroundMode === 'coverColor' ? 'is-active' : ''}
-                        onClick={() => onChange({ backgroundMode: 'coverColor' })}
+                        className={cardLook.backgroundMode === 'coverColor' ? 'is-active' : ''}
+                        onClick={() =>
+                          onUpdateThemeLook(resolvedCardTheme, { backgroundMode: 'coverColor' })
+                        }
                       >
                         Cover Color
                       </button>
@@ -327,7 +423,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     <span className="sub-label">Focus accent</span>
                     <div className="accent-swatches" role="radiogroup" aria-label="Focus accent color">
                       {ACCENT_SWATCHES.map((swatch) => {
-                        const active = (settings.accentPreset ?? 'theme') === swatch.id;
+                        const active = cardLook.accentPreset === swatch.id;
                         const isSpecial = swatch.id === 'theme' || swatch.id === 'cover';
                         return (
                           <button
@@ -341,7 +437,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                               isSpecial ? `accent-swatch-${swatch.id}` : ''
                             }`}
                             style={swatch.hex ? { background: swatch.hex } : undefined}
-                            onClick={() => onChange({ accentPreset: swatch.id })}
+                            onClick={() =>
+                              onUpdateThemeLook(resolvedCardTheme, { accentPreset: swatch.id })
+                            }
                           />
                         );
                       })}
@@ -353,7 +451,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     <div className="segmented segmented-full">
                       {(
                         [
-                          { id: 'sans', label: 'Modern' },
+                          { id: 'sans', label: 'Default' },
                           { id: 'rounded', label: 'Rounded' },
                           { id: 'mono', label: 'Mono' },
                         ] as { id: TimerFont; label: string }[]
@@ -361,8 +459,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         <button
                           key={opt.id}
                           type="button"
-                          className={(settings.timerFont ?? 'sans') === opt.id ? 'is-active' : ''}
-                          onClick={() => onChange({ timerFont: opt.id })}
+                          className={cardLook.timerFont === opt.id ? 'is-active' : ''}
+                          onClick={() =>
+                            onUpdateThemeLook(resolvedCardTheme, { timerFont: opt.id })
+                          }
                         >
                           {opt.label}
                         </button>
@@ -370,48 +470,131 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     </div>
                   </div>
 
-                  <div className="radius-control">
-                    <div className="radius-label-row">
-                      <span>Card corner radius</span>
-                      <span className="radius-value">
-                        {settings.cardBorderRadius === 0
-                          ? 'Sharp'
-                          : `${settings.cardBorderRadius}px`}
-                      </span>
+                  <div className="slider-grid">
+                    <div className="radius-control">
+                      <div className="radius-label-row">
+                        <span>Corners</span>
+                        <span className="radius-value">
+                          {cardLook.cardBorderRadius === 0
+                            ? 'Sharp'
+                            : `${cardLook.cardBorderRadius}px`}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={28}
+                        step={2}
+                        value={cardLook.cardBorderRadius}
+                        onChange={(e) =>
+                          onUpdateThemeLook(resolvedCardTheme, {
+                            cardBorderRadius: parseInt(e.target.value, 10),
+                          })
+                        }
+                        aria-label="App corner radius"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={28}
-                      step={2}
-                      value={settings.cardBorderRadius}
-                      onChange={(e) =>
-                        onChange({ cardBorderRadius: parseInt(e.target.value, 10) })
-                      }
-                      aria-label="App corner radius"
-                    />
-                  </div>
 
-                  <div className="radius-control">
-                    <div className="radius-label-row">
-                      <span>Card opacity</span>
-                      <span className="radius-value">{settings.cardOpacity ?? 100}%</span>
+                    <div className="radius-control">
+                      <div className="radius-label-row">
+                        <span>Opacity</span>
+                        <span className="radius-value">{cardLook.cardOpacity}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={55}
+                        max={100}
+                        step={5}
+                        value={cardLook.cardOpacity}
+                        onChange={(e) =>
+                          onUpdateThemeLook(resolvedCardTheme, {
+                            cardOpacity: parseInt(e.target.value, 10),
+                          })
+                        }
+                        aria-label="App card opacity"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={55}
-                      max={100}
-                      step={5}
-                      value={settings.cardOpacity ?? 100}
-                      onChange={(e) =>
-                        onChange({ cardOpacity: parseInt(e.target.value, 10) })
-                      }
-                      aria-label="App card opacity"
-                    />
                   </div>
                 </>
               ) : (
                 <>
+                  <div
+                    className="pill-preview-stage"
+                    aria-label="Live Mini Pill preview"
+                    title={
+                      settings.pillAutoHideControls
+                        ? 'Live preview — hover the pill to test auto-hidden buttons'
+                        : 'Live preview of your Mini Pill'
+                    }
+                  >
+                    <span className="pill-preview-label">Live preview</span>
+                    <div
+                      className="pill-preview-host"
+                      data-theme={resolvedPillTheme}
+                      data-phase={activePhase}
+                      data-timer-font={pillLook.timerFont}
+                    >
+                      <div
+                        className={`app-root mode-mini pill-preview-box ${
+                          pillPreviewUseBlur ? 'has-blurred-cover' : ''
+                        }`}
+                        style={pillPreviewStyle}
+                      >
+                        <div className="surface-layer" aria-hidden="true" />
+                        {pillPreviewUseBlur && mediaStatus?.thumbnailDataUrl && (
+                          <div
+                            className="cover-backdrop cover-backdrop-mini"
+                            style={{ backgroundImage: `url("${mediaStatus.thumbnailDataUrl}")` }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div
+                          className={`mini-pill pill-preview-inner ${
+                            settings.pillAutoHideControls ? 'auto-hide-controls' : ''
+                          }`}
+                        >
+                          <div className="mini-left">
+                            <div className="mini-ring-wrap" aria-hidden="true">
+                              <svg
+                                className="mini-ring-svg"
+                                width={PREVIEW_RING_SIZE}
+                                height={PREVIEW_RING_SIZE}
+                                viewBox={`0 0 ${PREVIEW_RING_SIZE} ${PREVIEW_RING_SIZE}`}
+                              >
+                                <circle
+                                  className="mini-ring-track"
+                                  cx={PREVIEW_RING_SIZE / 2}
+                                  cy={PREVIEW_RING_SIZE / 2}
+                                  r={PREVIEW_RING_R}
+                                  strokeWidth={PREVIEW_RING_STROKE}
+                                />
+                                <circle
+                                  className="mini-ring-progress"
+                                  cx={PREVIEW_RING_SIZE / 2}
+                                  cy={PREVIEW_RING_SIZE / 2}
+                                  r={PREVIEW_RING_R}
+                                  strokeWidth={PREVIEW_RING_STROKE}
+                                  strokeDasharray={PREVIEW_RING_C}
+                                  strokeDashoffset={PREVIEW_RING_C * 0.34}
+                                />
+                              </svg>
+                              <span className="mini-dot is-pulsing" />
+                            </div>
+                            <span className="mini-time pill-preview-time">{formattedTime}</span>
+                          </div>
+                          <div className="mini-actions">
+                            <span className="mini-btn mini-btn-play" aria-hidden="true">
+                              <PauseIcon size={12} />
+                            </span>
+                            <span className="mini-btn" aria-hidden="true">
+                              <ExpandIcon size={12} />
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="setting-col">
                     <span className="sub-label">Pill theme</span>
                     <PillThemePicker
@@ -421,89 +604,114 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   </div>
 
                   <div className="setting-col">
-                    <span className="sub-label">Pill background</span>
+                    <div className="sub-label-row">
+                      <span className="sub-label">Pill background</span>
+                      <span className="profile-tag">Saved for {THEME_LABELS[resolvedPillTheme]}</span>
+                    </div>
                     <div className="segmented segmented-four">
                       <button
                         type="button"
-                        className={settings.pillBackgroundMode === 'match' ? 'is-active' : ''}
-                        onClick={() => onChange({ pillBackgroundMode: 'match' })}
+                        className={pillLook.pillBackgroundMode === 'match' ? 'is-active' : ''}
+                        onClick={() =>
+                          onUpdateThemeLook(resolvedPillTheme, { pillBackgroundMode: 'match' })
+                        }
                       >
                         Match
                       </button>
                       <button
                         type="button"
-                        className={settings.pillBackgroundMode === 'phase' ? 'is-active' : ''}
-                        onClick={() => onChange({ pillBackgroundMode: 'phase' })}
+                        className={pillLook.pillBackgroundMode === 'phase' ? 'is-active' : ''}
+                        onClick={() =>
+                          onUpdateThemeLook(resolvedPillTheme, { pillBackgroundMode: 'phase' })
+                        }
                       >
                         Phase
                       </button>
                       <button
                         type="button"
                         className={
-                          settings.pillBackgroundMode === 'blurredCover' ? 'is-active' : ''
+                          pillLook.pillBackgroundMode === 'blurredCover' ? 'is-active' : ''
                         }
-                        onClick={() => onChange({ pillBackgroundMode: 'blurredCover' })}
+                        onClick={() =>
+                          onUpdateThemeLook(resolvedPillTheme, {
+                            pillBackgroundMode: 'blurredCover',
+                          })
+                        }
                       >
                         Blur
                       </button>
                       <button
                         type="button"
                         className={
-                          settings.pillBackgroundMode === 'coverColor' ? 'is-active' : ''
+                          pillLook.pillBackgroundMode === 'coverColor' ? 'is-active' : ''
                         }
-                        onClick={() => onChange({ pillBackgroundMode: 'coverColor' })}
+                        onClick={() =>
+                          onUpdateThemeLook(resolvedPillTheme, {
+                            pillBackgroundMode: 'coverColor',
+                          })
+                        }
                       >
                         Color
                       </button>
                     </div>
                   </div>
 
-                  <div className="radius-control">
-                    <div className="radius-label-row">
-                      <span>Pill corner radius</span>
-                      <span className="radius-value">
-                        {settings.pillBorderRadius === 0
-                          ? 'Sharp'
-                          : settings.pillBorderRadius >= 22
-                            ? 'Capsule'
-                            : `${settings.pillBorderRadius}px`}
-                      </span>
+                  <div className="slider-grid">
+                    <div className="radius-control">
+                      <div className="radius-label-row">
+                        <span>Corners</span>
+                        <span className="radius-value">
+                          {pillLook.pillBorderRadius === 0
+                            ? 'Sharp'
+                            : pillLook.pillBorderRadius >= 22
+                              ? 'Capsule'
+                              : `${pillLook.pillBorderRadius}px`}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={28}
+                        step={2}
+                        value={pillLook.pillBorderRadius}
+                        onChange={(e) =>
+                          onUpdateThemeLook(resolvedPillTheme, {
+                            pillBorderRadius: parseInt(e.target.value, 10),
+                          })
+                        }
+                        aria-label="Mini pill corner radius"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={28}
-                      step={2}
-                      value={settings.pillBorderRadius}
-                      onChange={(e) =>
-                        onChange({ pillBorderRadius: parseInt(e.target.value, 10) })
-                      }
-                      aria-label="Mini pill corner radius"
-                    />
+
+                    <div className="radius-control">
+                      <div className="radius-label-row">
+                        <span>Opacity</span>
+                        <span className="radius-value">{pillLook.pillOpacity}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={55}
+                        max={100}
+                        step={5}
+                        value={pillLook.pillOpacity}
+                        onChange={(e) =>
+                          onUpdateThemeLook(resolvedPillTheme, {
+                            pillOpacity: parseInt(e.target.value, 10),
+                          })
+                        }
+                        aria-label="Mini pill opacity"
+                      />
+                    </div>
                   </div>
 
-                  <div className="radius-control">
-                    <div className="radius-label-row">
-                      <span>Pill opacity</span>
-                      <span className="radius-value">{settings.pillOpacity ?? 100}%</span>
-                    </div>
+                  <label className="toggle-row">
+                    <span>Auto-hide buttons until hover</span>
                     <input
-                      type="range"
-                      min={55}
-                      max={100}
-                      step={5}
-                      value={settings.pillOpacity ?? 100}
-                      onChange={(e) =>
-                        onChange({ pillOpacity: parseInt(e.target.value, 10) })
-                      }
-                      aria-label="Mini pill opacity"
+                      type="checkbox"
+                      checked={Boolean(settings.pillAutoHideControls)}
+                      onChange={(e) => onChange({ pillAutoHideControls: e.target.checked })}
                     />
-                  </div>
-
-                  <p className="look-tip">
-                    Tip: Lower Pill opacity or pick <strong>Aurora</strong> to let your desktop
-                    peek softly through the floating timer.
-                  </p>
+                  </label>
                 </>
               )}
             </section>

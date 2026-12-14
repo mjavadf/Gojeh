@@ -4,6 +4,7 @@ import { ExpandIcon, PauseIcon, PlayIcon } from './Icons';
 
 interface MiniPillProps {
   snapshot: TimerSnapshot;
+  autoHideControls?: boolean;
   onToggle: () => void;
   onPauseForEdit: () => void;
   onSetCustomTime: (durationMs: number) => void;
@@ -18,6 +19,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export const MiniPill: React.FC<MiniPillProps> = ({
   snapshot,
+  autoHideControls = false,
   onToggle,
   onPauseForEdit,
   onSetCustomTime,
@@ -63,7 +65,9 @@ export const MiniPill: React.FC<MiniPillProps> = ({
 
   return (
     <div
-      className={`mini-pill ${isRunning ? 'is-running' : ''}`}
+      className={`mini-pill ${isRunning ? 'is-running' : ''} ${
+        autoHideControls && !editing ? 'auto-hide-controls' : ''
+      }`}
       onMouseDown={handleMouseDown}
       onDoubleClick={() => {
         if (!editing) onExpand();

@@ -146,21 +146,6 @@ export const SettingsIcon: React.FC<IconProps> = ({ size = 14 }) => (
   </svg>
 );
 
-export const HideIcon: React.FC<IconProps> = ({ size = 14 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.1"
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    <line x1="6" y1="12" x2="18" y2="12" />
-  </svg>
-);
-
 export const CloseIcon: React.FC<IconProps> = ({ size = 14 }) => (
   <svg
     width={size}

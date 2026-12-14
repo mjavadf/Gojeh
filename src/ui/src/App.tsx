@@ -14,69 +14,29 @@ import { TitleBar } from './components/TitleBar';
 import { playCompletionChime, playSoftClick } from './engine/soundEngine';
 import { TimerEngine } from './engine/timerEngine';
 import {
-  ACCENT_SWATCHES,
-  AccentPreset,
   ChimePreset,
   countTodayFocusSessions,
   DEFAULT_SETTINGS,
   formatTime,
+  getThemeLook,
   GojehSettings,
+  hexToRgba,
   isLightSurfaceTheme,
   MediaStatus,
+  patchThemeLook,
   Phase,
   PHASE_META,
   ResolvedTheme,
+  resolveFocusAccentHex,
+  resolveThemeMode,
   SessionRecord,
-  ThemeMode,
+  ThemeLookProfile,
   TimerSnapshot,
   UpdateState,
   WindowMode,
 } from './engine/types';
 
 const THEME_CYCLE: ResolvedTheme[] = ['dark', 'light', 'aurora', 'paper'];
-
-function resolveThemeMode(theme: ThemeMode | undefined, systemPrefersLight: boolean): ResolvedTheme {
-  if (theme === 'light' || theme === 'dark' || theme === 'aurora' || theme === 'paper') {
-    return theme;
-  }
-  return systemPrefersLight ? 'light' : 'dark';
-}
-
-function rgbStringToHex(rgb: string | undefined): string | null {
-  if (!rgb) return null;
-  const parts = rgb.split(',').map((p) => Number(p.trim()));
-  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
-  return (
-    '#' +
-    parts
-      .map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0'))
-      .join('')
-  );
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return `rgba(255, 93, 71, ${alpha})`;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function resolveFocusAccentHex(
-  preset: AccentPreset | undefined,
-  defaultHex: string,
-  isLight: boolean,
-  coverRgb: string | undefined,
-): string {
-  if (!preset || preset === 'theme') return defaultHex;
-  if (preset === 'cover') {
-    return rgbStringToHex(coverRgb) ?? defaultHex;
-  }
-  const match = ACCENT_SWATCHES.find((s) => s.id === preset);
-  if (!match) return defaultHex;
-  return (isLight ? match.lightHex : match.hex) ?? defaultHex;
-}
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<GojehSettings>(DEFAULT_SETTINGS);
@@ -96,6 +56,8 @@ export const App: React.FC = () => {
     currentVersion: '1.0.0',
     canAutoInstall: false,
   });
+  const [celebrating, setCelebrating] = useState(false);
+  const celebrateTimerRef = useRef<number | null>(null);
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -119,6 +81,17 @@ export const App: React.FC = () => {
 
       setSessions((prev) => [...prev, record]);
       hostBridge.logSession(record);
+
+      if (completedPhase === 'focus') {
+        if (celebrateTimerRef.current !== null) {
+          window.clearTimeout(celebrateTimerRef.current);
+        }
+        setCelebrating(true);
+        celebrateTimerRef.current = window.setTimeout(() => {
+          setCelebrating(false);
+          celebrateTimerRef.current = null;
+        }, 1500);
+      }
 
       if (currentSettings.soundEnabled) {
         playCompletionChime(
@@ -156,6 +129,10 @@ export const App: React.FC = () => {
     return () => {
       engine.destroy();
       engineRef.current = null;
+      if (celebrateTimerRef.current !== null) {
+        window.clearTimeout(celebrateTimerRef.current);
+        celebrateTimerRef.current = null;
+      }
     };
   }, [handlePhaseComplete]);
 
@@ -170,6 +147,17 @@ export const App: React.FC = () => {
       return next;
     });
   }, []);
+
+  const updateThemeLook = useCallback(
+    (theme: ResolvedTheme, patch: Partial<ThemeLookProfile>) => {
+      setSettings((prev) => {
+        const next = patchThemeLook(prev, theme, patch);
+        hostBridge.saveSettings(next);
+        return next;
+      });
+    },
+    [],
+  );
 
   const switchMode = useCallback((nextMode: WindowMode) => {
     setMode(nextMode);
@@ -212,7 +200,24 @@ export const App: React.FC = () => {
     const unsub = hostBridge.subscribe((msg) => {
       switch (msg.type) {
         case 'state:loaded': {
-          const merged = { ...DEFAULT_SETTINGS, ...msg.payload.settings };
+          let merged: GojehSettings = { ...DEFAULT_SETTINGS, ...msg.payload.settings };
+          // Seed the active theme profile once when upgrading from earlier versions without themeProfiles
+          if (!merged.themeProfiles) {
+            const prefersLight =
+              typeof window !== 'undefined' &&
+              window.matchMedia('(prefers-color-scheme: light)').matches;
+            const initialTheme = resolveThemeMode(merged.theme, prefersLight);
+            merged = patchThemeLook(merged, initialTheme, {
+              backgroundMode: merged.backgroundMode,
+              pillBackgroundMode: merged.pillBackgroundMode,
+              accentPreset: merged.accentPreset,
+              timerFont: merged.timerFont,
+              cardBorderRadius: merged.cardBorderRadius,
+              pillBorderRadius: merged.pillBorderRadius,
+              cardOpacity: merged.cardOpacity,
+              pillOpacity: merged.pillOpacity,
+            });
+          }
           setSettings(merged);
           setSessions(msg.payload.sessions ?? []);
           setCustomChimeDataUrl(msg.payload.customChimeDataUrl ?? null);
@@ -285,13 +290,17 @@ export const App: React.FC = () => {
   const activeTheme: ResolvedTheme = mode === 'mini' ? pillTheme : cardTheme;
   const isLightTheme = isLightSurfaceTheme(activeTheme);
 
+  const cardLook = getThemeLook(settings, cardTheme);
+  const pillLook = getThemeLook(settings, pillTheme);
+  const activeLook = mode === 'mini' ? pillLook : cardLook;
+
   const phaseMeta = PHASE_META[snapshot.phase];
   const palette = phaseMeta.palettes[activeTheme];
   const coverRgb = mediaStatus?.coverRgb;
 
   const activeAccentHex =
     snapshot.phase === 'focus'
-      ? resolveFocusAccentHex(settings.accentPreset, palette.accent, isLightTheme, coverRgb)
+      ? resolveFocusAccentHex(activeLook.accentPreset, palette.accent, isLightTheme, coverRgb)
       : palette.accent;
 
   const hasCustomFocusAccent =
@@ -336,8 +345,9 @@ export const App: React.FC = () => {
     if (
       (settingsOpen || onboardingOpen) &&
       (settings.mediaAutoControl ||
-        settings.backgroundMode !== 'phase' ||
-        settings.accentPreset === 'cover' ||
+        cardLook.backgroundMode !== 'phase' ||
+        pillLook.pillBackgroundMode !== 'phase' ||
+        activeLook.accentPreset === 'cover' ||
         settings.showNowPlaying)
     ) {
       hostBridge.requestMediaStatus(settings.mediaTarget);
@@ -346,8 +356,9 @@ export const App: React.FC = () => {
     settingsOpen,
     onboardingOpen,
     settings.mediaAutoControl,
-    settings.backgroundMode,
-    settings.accentPreset,
+    cardLook.backgroundMode,
+    pillLook.pillBackgroundMode,
+    activeLook.accentPreset,
     settings.showNowPlaying,
     settings.mediaTarget,
   ]);
@@ -364,9 +375,9 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.dataset.theme = activeTheme;
     document.documentElement.dataset.phase = snapshot.phase;
-    document.documentElement.dataset.timerFont = settings.timerFont ?? 'sans';
+    document.documentElement.dataset.timerFont = activeLook.timerFont;
     hostBridge.syncResolvedTheme(isLightTheme);
-  }, [activeTheme, isLightTheme, snapshot.phase, settings.timerFont]);
+  }, [activeTheme, isLightTheme, snapshot.phase, activeLook.timerFont]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -427,10 +438,10 @@ export const App: React.FC = () => {
 
   const activeBackgroundMode =
     mode === 'mini'
-      ? settings.pillBackgroundMode === 'match'
-        ? settings.backgroundMode
-        : settings.pillBackgroundMode
-      : settings.backgroundMode;
+      ? pillLook.pillBackgroundMode === 'match'
+        ? cardLook.backgroundMode
+        : pillLook.pillBackgroundMode
+      : cardLook.backgroundMode;
 
   const hasCoverThumb = Boolean(mediaStatus?.detected && mediaStatus.thumbnailDataUrl);
   const useBlurredCover = activeBackgroundMode === 'blurredCover' && hasCoverThumb;
@@ -440,13 +451,13 @@ export const App: React.FC = () => {
 
   const activeRadius =
     mode === 'mini'
-      ? Math.max(0, Math.min(28, settings.pillBorderRadius ?? 16))
-      : Math.max(0, Math.min(28, settings.cardBorderRadius ?? 8));
+      ? Math.max(0, Math.min(28, pillLook.pillBorderRadius))
+      : Math.max(0, Math.min(28, cardLook.cardBorderRadius));
 
   const activeOpacity =
     mode === 'mini'
-      ? Math.max(55, Math.min(100, settings.pillOpacity ?? 100)) / 100
-      : Math.max(55, Math.min(100, settings.cardOpacity ?? 100)) / 100;
+      ? Math.max(55, Math.min(100, pillLook.pillOpacity)) / 100
+      : Math.max(55, Math.min(100, cardLook.cardOpacity)) / 100;
 
   const coverMixBase =
     activeTheme === 'paper'
@@ -506,6 +517,7 @@ export const App: React.FC = () => {
           />
           <MiniPill
             snapshot={snapshot}
+            autoHideControls={Boolean(settings.pillAutoHideControls)}
             onToggle={toggleTimer}
             onPauseForEdit={() => engineRef.current?.pause()}
             onSetCustomTime={handleSetCustomTime}
@@ -561,6 +573,7 @@ export const App: React.FC = () => {
 
         <TimerRing
           snapshot={snapshot}
+          celebrating={celebrating}
           onToggle={toggleTimer}
           onPauseForEdit={() => engineRef.current?.pause()}
           onSetCustomTime={handleSetCustomTime}
@@ -596,6 +609,7 @@ export const App: React.FC = () => {
         cycleCount={snapshot.cycleCount}
         longBreakInterval={settings.longBreakInterval}
         todayCount={todayCount}
+        celebrating={celebrating}
       />
 
       <SettingsDrawer
@@ -605,7 +619,12 @@ export const App: React.FC = () => {
         mediaStatus={mediaStatus}
         updateState={updateState}
         hasCustomChime={Boolean(customChimeDataUrl)}
+        resolvedCardTheme={cardTheme}
+        resolvedPillTheme={pillTheme}
+        activePhase={snapshot.phase}
+        formattedTime={formattedTime}
         onChange={updateSettings}
+        onUpdateThemeLook={updateThemeLook}
         onRefreshMediaStatus={() => hostBridge.requestMediaStatus(settings.mediaTarget)}
         onPickCustomChime={() => hostBridge.pickCustomChime()}
         onTestSound={(presetOverride?: ChimePreset) =>
@@ -634,8 +653,10 @@ export const App: React.FC = () => {
       <OnboardingWizard
         open={onboardingOpen}
         settings={settings}
+        resolvedTheme={cardTheme}
         mediaStatus={mediaStatus}
         onChange={updateSettings}
+        onUpdateThemeLook={updateThemeLook}
         onRefreshMediaStatus={() => hostBridge.requestMediaStatus(settings.mediaTarget)}
         onFinish={() => {
           updateSettings({ onboardingCompleted: true });

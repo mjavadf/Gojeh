@@ -2,6 +2,22 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.2.0] - 2026-12-14
+
+### Added
+- **Two Signature Bespoke Themes — Aurora Glass & Paper Ember**:
+  - **Aurora Glass** (*Spatial / Liquid Glass*): Translucent midnight-indigo glass with slow GPU-composited northern-lights ribbons shifting by phase, a hollow transparent ring center, a 2-color gradient progress arc with a glowing leading tip orb, and specular frosted glass controls.
+  - **Paper Ember** (*Tactile Craft Stationery*): Warm cream parchment with subtle paper grain, phase-aware minimalist scenery (golden sun & hills on Focus, morning sage mist on Break, twilight crescent moon & stars on Rest), 60 analog clock dial tick marks, warm editorial serif numerals, tactile press-down letterpress buttons, dashed footer rule, and hollow-to-filled ink stamp cycle dots.
+- **Visual Theme Swatch Picker & Live Mini Pill Preview**: Redesigned **Settings → Look** (and Onboarding) with visual theme preview cards, compact 2-column Corners & Opacity sliders, and an interactive **Live Mini Pill Preview** showing your exact Mini Pill look in real time.
+- **Per-Theme Saved Look Profiles**: Background style, Focus accent, Timer font, Corner radius, and Opacity are now remembered independently for each theme (`Dark`, `Light`, `Aurora`, `Paper`).
+- **Focus Accent Swatches, Timer Fonts & Opacity Sliders**: Customize Focus accents (including dynamic **Album Cover Sync**), switch countdown typography (`Default`, `Rounded`, `Mono`), and adjust Card & Mini Pill surface opacity (`55%–100%`) independently while keeping numerals razor-sharp.
+- **Auto-Hide Mini Pill Controls**: Optional Zen Mini Pill toggle that smoothly glides buttons away 3 seconds after hover-out and reveals them immediately on hover.
+
+### Improved & Fixed
+- **Micro-Interactions & Tactile Polish**: Added a smooth spring-gliding active phase indicator with icons (`Focus`, `Break`, `Rest`), calm celebratory ring ripple + dot pop-in on Focus completion, and crisp icons on all 4 Settings tabs.
+- **Theme-Matched Taskbar & Tray Icons**: Live taskbar and system tray progress ring colors now sync dynamically to your active theme and Focus accent (with crisp leaf contrast on green accents).
+- **Dark Obsidian & Light Porcelain Refinements**: Added subtle frosted ceramic ring depth to Light Porcelain and refined specular hairlines on Dark Obsidian; pressing `T` now cycles cleanly across all 4 themes.
+
 ## [1.1.1] - 2026-12-10
 
 ### Improved & Fixed

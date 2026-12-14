@@ -21,8 +21,15 @@ function renderPhaseIcon(phase: Phase) {
 }
 
 export const PhaseTabs: React.FC<PhaseTabsProps> = ({ current, onSelect }) => {
+  const activeIndex = Math.max(0, PHASES.indexOf(current));
+
   return (
     <nav className="phase-tabs" aria-label="Timer phase">
+      <span
+        className="phase-tab-glider"
+        style={{ transform: `translateX(${activeIndex * 100}%)` }}
+        aria-hidden="true"
+      />
       {PHASES.map((phase) => {
         const active = phase === current;
         return (

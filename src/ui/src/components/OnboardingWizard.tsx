@@ -1,13 +1,22 @@
 import React, { useState } from 'react';
-import { BackgroundMode, GojehSettings, MediaStatus } from '../engine/types';
+import {
+  BackgroundMode,
+  getThemeLook,
+  GojehSettings,
+  MediaStatus,
+  ResolvedTheme,
+  ThemeLookProfile,
+} from '../engine/types';
 import { TomatoMark } from './Icons';
 import { CardThemePicker } from './ThemePicker';
 
 interface OnboardingWizardProps {
   open: boolean;
   settings: GojehSettings;
+  resolvedTheme: ResolvedTheme;
   mediaStatus: MediaStatus | null;
   onChange: (patch: Partial<GojehSettings>) => void;
+  onUpdateThemeLook: (theme: ResolvedTheme, patch: Partial<ThemeLookProfile>) => void;
   onRefreshMediaStatus: () => void;
   onFinish: () => void;
 }
@@ -47,14 +56,18 @@ const BACKDROP_OPTIONS: {
 export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   open,
   settings,
+  resolvedTheme,
   mediaStatus,
   onChange,
+  onUpdateThemeLook,
   onRefreshMediaStatus,
   onFinish,
 }) => {
   const [step, setStep] = useState<0 | 1 | 2>(0);
 
   if (!open) return null;
+
+  const currentLook = getThemeLook(settings, resolvedTheme);
 
   const clampNum = (value: string, min: number, max: number, fallback: number) => {
     const parsed = parseInt(value, 10);
@@ -218,13 +231,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
               <div className="backdrop-cards">
                 {BACKDROP_OPTIONS.map((opt) => {
-                  const active = settings.backgroundMode === opt.id;
+                  const active = currentLook.backgroundMode === opt.id;
                   return (
                     <button
                       key={opt.id}
                       type="button"
                       className={`backdrop-card ${active ? 'is-active' : ''}`}
-                      onClick={() => onChange({ backgroundMode: opt.id })}
+                      onClick={() =>
+                        onUpdateThemeLook(resolvedTheme, { backgroundMode: opt.id })
+                      }
                     >
                       <span
                         className="backdrop-swatch"

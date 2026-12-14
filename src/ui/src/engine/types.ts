@@ -26,6 +26,117 @@ export type AccentPreset =
 
 export type TimerFont = 'sans' | 'rounded' | 'mono';
 
+export interface ThemeLookProfile {
+  backgroundMode?: BackgroundMode;
+  pillBackgroundMode?: PillBackgroundMode;
+  accentPreset?: AccentPreset;
+  timerFont?: TimerFont;
+  cardBorderRadius?: number;
+  pillBorderRadius?: number;
+  cardOpacity?: number;
+  pillOpacity?: number;
+}
+
+export type ResolvedThemeLook = Required<ThemeLookProfile>;
+
+export const DEFAULT_THEME_PROFILES: Record<ResolvedTheme, ResolvedThemeLook> = {
+  dark: {
+    backgroundMode: 'phase',
+    pillBackgroundMode: 'match',
+    accentPreset: 'theme',
+    timerFont: 'sans',
+    cardBorderRadius: 8,
+    pillBorderRadius: 16,
+    cardOpacity: 100,
+    pillOpacity: 100,
+  },
+  light: {
+    backgroundMode: 'phase',
+    pillBackgroundMode: 'match',
+    accentPreset: 'theme',
+    timerFont: 'sans',
+    cardBorderRadius: 10,
+    pillBorderRadius: 18,
+    cardOpacity: 100,
+    pillOpacity: 100,
+  },
+  aurora: {
+    backgroundMode: 'phase',
+    pillBackgroundMode: 'match',
+    accentPreset: 'theme',
+    timerFont: 'sans',
+    cardBorderRadius: 16,
+    pillBorderRadius: 24,
+    cardOpacity: 95,
+    pillOpacity: 95,
+  },
+  paper: {
+    backgroundMode: 'phase',
+    pillBackgroundMode: 'match',
+    accentPreset: 'theme',
+    timerFont: 'sans',
+    cardBorderRadius: 14,
+    pillBorderRadius: 22,
+    cardOpacity: 100,
+    pillOpacity: 100,
+  },
+};
+
+export function getThemeLook(
+  settings: GojehSettings,
+  theme: ResolvedTheme,
+): ResolvedThemeLook {
+  const defaults = DEFAULT_THEME_PROFILES[theme];
+  const saved = settings.themeProfiles?.[theme];
+  if (saved) {
+    return {
+      backgroundMode: saved.backgroundMode ?? defaults.backgroundMode,
+      pillBackgroundMode: saved.pillBackgroundMode ?? defaults.pillBackgroundMode,
+      accentPreset: saved.accentPreset ?? defaults.accentPreset,
+      timerFont: saved.timerFont ?? defaults.timerFont,
+      cardBorderRadius: saved.cardBorderRadius ?? defaults.cardBorderRadius,
+      pillBorderRadius: saved.pillBorderRadius ?? defaults.pillBorderRadius,
+      cardOpacity: saved.cardOpacity ?? defaults.cardOpacity,
+      pillOpacity: saved.pillOpacity ?? defaults.pillOpacity,
+    };
+  }
+
+  // Graceful fallback for existing settings.json before themeProfiles is seeded
+  const matchesLegacyTheme =
+    settings.theme === theme ||
+    (settings.theme === 'system' && (theme === 'dark' || theme === 'light'));
+  if (!settings.themeProfiles && matchesLegacyTheme) {
+    return {
+      backgroundMode: settings.backgroundMode ?? defaults.backgroundMode,
+      pillBackgroundMode: settings.pillBackgroundMode ?? defaults.pillBackgroundMode,
+      accentPreset: settings.accentPreset ?? defaults.accentPreset,
+      timerFont: settings.timerFont ?? defaults.timerFont,
+      cardBorderRadius: settings.cardBorderRadius ?? defaults.cardBorderRadius,
+      pillBorderRadius: settings.pillBorderRadius ?? defaults.pillBorderRadius,
+      cardOpacity: settings.cardOpacity ?? defaults.cardOpacity,
+      pillOpacity: settings.pillOpacity ?? defaults.pillOpacity,
+    };
+  }
+
+  return { ...defaults };
+}
+
+export function patchThemeLook(
+  settings: GojehSettings,
+  theme: ResolvedTheme,
+  patch: Partial<ThemeLookProfile>,
+): GojehSettings {
+  const currentForTheme = getThemeLook(settings, theme);
+  const nextForTheme: ResolvedThemeLook = { ...currentForTheme, ...patch };
+  return {
+    ...settings,
+    themeProfiles: {
+      ...(settings.themeProfiles ?? {}),
+      [theme]: nextForTheme,
+    },
+  };
+}
+
 export interface AccentSwatch {
   id: AccentPreset;
   label: string;
@@ -46,6 +157,52 @@ export const ACCENT_SWATCHES: AccentSwatch[] = [
 
 export function isLightSurfaceTheme(theme: ResolvedTheme): boolean {
   return theme === 'light' || theme === 'paper';
+}
+
+export function resolveThemeMode(
+  theme: ThemeMode | undefined,
+  systemPrefersLight: boolean,
+): ResolvedTheme {
+  if (theme === 'light' || theme === 'dark' || theme === 'aurora' || theme === 'paper') {
+    return theme;
+  }
+  return systemPrefersLight ? 'light' : 'dark';
+}
+
+export function rgbStringToHex(rgb: string | undefined): string | null {
+  if (!rgb) return null;
+  const parts = rgb.split(',').map((p) => Number(p.trim()));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+  return (
+    '#' +
+    parts
+      .map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(255, 93, 71, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function resolveFocusAccentHex(
+  preset: AccentPreset | undefined,
+  defaultHex: string,
+  isLight: boolean,
+  coverRgb: string | undefined,
+): string {
+  if (!preset || preset === 'theme') return defaultHex;
+  if (preset === 'cover') {
+    return rgbStringToHex(coverRgb) ?? defaultHex;
+  }
+  const match = ACCENT_SWATCHES.find((s) => s.id === preset);
+  if (!match) return defaultHex;
+  return (isLight ? match.lightHex : match.hex) ?? defaultHex;
 }
 
 export type ChimePreset = 'triad' | 'bell' | 'marimba' | 'minimal' | 'custom';
@@ -96,8 +253,10 @@ export interface GojehSettings {
   pillBorderRadius: number;
   cardOpacity: number; // 55..100
   pillOpacity: number; // 55..100
+  pillAutoHideControls: boolean;
   accentPreset: AccentPreset;
   timerFont: TimerFont;
+  themeProfiles?: Partial<Record<ResolvedTheme, ThemeLookProfile>>;
   showNowPlaying: boolean;
   nowPlayingCollapsed: boolean;
   autoCheckUpdates: boolean;
@@ -150,6 +309,7 @@ export const DEFAULT_SETTINGS: GojehSettings = {
   pillBorderRadius: 16,
   cardOpacity: 100,
   pillOpacity: 100,
+  pillAutoHideControls: false,
   accentPreset: 'theme',
   timerFont: 'sans',
   showNowPlaying: true,

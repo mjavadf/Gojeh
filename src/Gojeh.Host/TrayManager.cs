@@ -166,6 +166,11 @@ internal sealed class TrayManager : IDisposable
         {
             var (defaultAccent, leafColor) = GetPhaseColors(state.Phase);
             var accent = TryParseHexColor(normalizedHex, out var parsed) ? parsed : defaultAccent;
+            if (accent.G > accent.R + 30)
+            {
+                // Keep leaf crisp against green/mint accents (e.g. Matcha or Short Break)
+                leafColor = Color.FromArgb(187, 247, 208);
+            }
 
             // When idle on Break/Rest or custom theme/accent, show the signature 75% arc; when active, fill 0% -> 100%
             float arcFraction = idle ? 0.75f : step / 48f;

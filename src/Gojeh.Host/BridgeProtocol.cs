@@ -48,12 +48,26 @@ internal sealed class GojehSettings
     public int PillBorderRadius { get; set; } = 16; // 0..28 logical px (full capsule at ~23+)
     public int CardOpacity { get; set; } = 100; // 55..100 percent
     public int PillOpacity { get; set; } = 100; // 55..100 percent
+    public bool PillAutoHideControls { get; set; } = false;
     public string AccentPreset { get; set; } = "theme";
     public string TimerFont { get; set; } = "sans"; // "sans" | "rounded" | "mono"
+    public Dictionary<string, ThemeLookProfile>? ThemeProfiles { get; set; }
     public bool ShowNowPlaying { get; set; } = true;
     public bool NowPlayingCollapsed { get; set; } = false;
     public bool AutoCheckUpdates { get; set; } = true;
     public bool OnboardingCompleted { get; set; } = false;
+}
+
+internal sealed class ThemeLookProfile
+{
+    public string? BackgroundMode { get; set; }
+    public string? PillBackgroundMode { get; set; }
+    public string? AccentPreset { get; set; }
+    public string? TimerFont { get; set; }
+    public int? CardBorderRadius { get; set; }
+    public int? PillBorderRadius { get; set; }
+    public int? CardOpacity { get; set; }
+    public int? PillOpacity { get; set; }
 }
 
 internal sealed class SessionRecord
