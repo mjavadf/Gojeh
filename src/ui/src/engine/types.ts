@@ -258,6 +258,7 @@ export interface GojehSettings {
   shortBreakDurationSeconds?: number;
   longBreakDurationSeconds?: number;
   longBreakInterval: number;
+  dayResetHour: number; // 0..6 local hour when a new logical day starts
   autoStartBreaks: boolean;
   autoStartFocus: boolean;
   soundEnabled: boolean;
@@ -315,6 +316,7 @@ export const DEFAULT_SETTINGS: GojehSettings = {
   shortBreakMinutes: 5,
   longBreakMinutes: 15,
   longBreakInterval: 4,
+  dayResetHour: 5,
   autoStartBreaks: false,
   autoStartFocus: false,
   soundEnabled: true,
@@ -536,20 +538,65 @@ export function formatTime(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function getTodayIsoDate(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+export const MIN_DAY_RESET_HOUR = 0;
+export const MAX_DAY_RESET_HOUR = 6;
+export const DEFAULT_DAY_RESET_HOUR = 5;
+
+export function clampDayResetHour(hour: number | undefined): number {
+  if (typeof hour !== 'number' || !Number.isFinite(hour)) {
+    return DEFAULT_DAY_RESET_HOUR;
+  }
+  return Math.min(MAX_DAY_RESET_HOUR, Math.max(MIN_DAY_RESET_HOUR, Math.round(hour)));
+}
+
+export function formatDayResetHour(hour: number | undefined): string {
+  const h = clampDayResetHour(hour);
+  return h === 0 ? '12 AM' : `${h} AM`;
+}
+
+/**
+ * Returns the YYYY-MM-DD key for the logical day containing `date`.
+ * Hours before `dayResetHour` (local time) belong to the previous calendar day,
+ * keeping late-night focus sessions grouped together without DST drift.
+ */
+export function getLogicalDayKey(date: Date, dayResetHour = DEFAULT_DAY_RESET_HOUR): string {
+  const resetHour = clampDayResetHour(dayResetHour);
+  const logical = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  if (date.getHours() < resetHour) {
+    logical.setDate(logical.getDate() - 1);
+  }
+  const y = logical.getFullYear();
+  const m = String(logical.getMonth() + 1).padStart(2, '0');
+  const d = String(logical.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
-export function countTodayFocusSessions(sessions: SessionRecord[]): number {
-  const today = getTodayIsoDate();
+/**
+ * Milliseconds from `now` until just after the next local `dayResetHour:00:00` boundary.
+ */
+export function getMsUntilNextDayReset(now: Date, dayResetHour = DEFAULT_DAY_RESET_HOUR): number {
+  const resetHour = clampDayResetHour(dayResetHour);
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), resetHour, 0, 1, 0);
+  if (next.getTime() <= now.getTime()) {
+    next.setDate(next.getDate() + 1);
+  }
+  return Math.max(1000, next.getTime() - now.getTime());
+}
+
+export function getTodayIsoDate(dayResetHour = DEFAULT_DAY_RESET_HOUR): string {
+  return getLogicalDayKey(new Date(), dayResetHour);
+}
+
+export function countTodayFocusSessions(
+  sessions: SessionRecord[],
+  dayResetHour = DEFAULT_DAY_RESET_HOUR,
+  logicalDayKey?: string,
+): number {
+  const targetDay = logicalDayKey ?? getLogicalDayKey(new Date(), dayResetHour);
   return sessions.filter((s) => {
     if (s.phase !== 'focus') return false;
     const dt = new Date(s.completedAt);
-    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-    return key === today;
+    if (Number.isNaN(dt.getTime())) return false;
+    return getLogicalDayKey(dt, dayResetHour) === targetDay;
   }).length;
 }

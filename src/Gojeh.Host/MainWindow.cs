@@ -76,6 +76,7 @@ internal sealed class MainWindow : Window
     {
         _notifications = new NotificationService(BringToFrontFromExternal);
         _settings = _storage.LoadSettings();
+        _settings.DayResetHour = Math.Clamp(_settings.DayResetHour, 0, 6);
         _settings.LaunchAtStartup = StartupManager.IsEnabled();
         _layout = _storage.LoadWindowLayout();
         _isLightTheme = ResolveInitialLightTheme(_settings.Theme);
@@ -400,6 +401,7 @@ internal sealed class MainWindow : Window
                             updated.MediaTarget,
                             _settings.MediaTarget,
                             StringComparison.OrdinalIgnoreCase);
+                        updated.DayResetHour = Math.Clamp(updated.DayResetHour, 0, 6);
                         _settings = updated;
                         _storage.SaveSettings(_settings);
                         if (startupChanged)
@@ -428,7 +430,7 @@ internal sealed class MainWindow : Window
 
                 case "sessions:resetToday":
                 {
-                    var remaining = _storage.ClearTodaySessions();
+                    var remaining = _storage.ClearTodaySessions(_settings.DayResetHour);
                     SendToUi("sessions:updated", remaining);
                     break;
                 }

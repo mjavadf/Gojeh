@@ -15,9 +15,12 @@ import { playCompletionChime, playSoftClick } from './engine/soundEngine';
 import { TimerEngine } from './engine/timerEngine';
 import {
   ChimePreset,
+  clampDayResetHour,
   countTodayFocusSessions,
   DEFAULT_SETTINGS,
   formatTime,
+  getLogicalDayKey,
+  getMsUntilNextDayReset,
   getThemeLook,
   GojehSettings,
   hexToRgba,
@@ -42,6 +45,9 @@ const THEME_CYCLE: ResolvedTheme[] = ['dark', 'light', 'aurora', 'paper', 'maxFo
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<GojehSettings>(DEFAULT_SETTINGS);
   const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [activeDayKey, setActiveDayKey] = useState<string>(() =>
+    getLogicalDayKey(new Date(), DEFAULT_SETTINGS.dayResetHour),
+  );
   const [mode, setMode] = useState<WindowMode>('card');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -64,6 +70,11 @@ export const App: React.FC = () => {
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const sessionsRef = useRef(sessions);
+  sessionsRef.current = sessions;
+  const activeDayKeyRef = useRef(activeDayKey);
+  activeDayKeyRef.current = activeDayKey;
+  const prevResetHourRef = useRef(settings.dayResetHour);
   const customChimeRef = useRef(customChimeDataUrl);
   customChimeRef.current = customChimeDataUrl;
   const wasFocusRunningRef = useRef(false);
@@ -77,6 +88,8 @@ export const App: React.FC = () => {
     progress: 0,
     cycleCount: 0,
   }));
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
 
   const handlePhaseComplete = useCallback(
     (completedPhase: Phase, nextPhase: Phase, record: SessionRecord) => {
@@ -207,7 +220,11 @@ export const App: React.FC = () => {
     const unsub = hostBridge.subscribe((msg) => {
       switch (msg.type) {
         case 'state:loaded': {
-          let merged: GojehSettings = { ...DEFAULT_SETTINGS, ...msg.payload.settings };
+          let merged: GojehSettings = {
+            ...DEFAULT_SETTINGS,
+            ...msg.payload.settings,
+            dayResetHour: clampDayResetHour(msg.payload.settings?.dayResetHour),
+          };
           // Seed the active theme profile once when upgrading from earlier versions without themeProfiles
           if (!merged.themeProfiles) {
             const prefersLight =
@@ -225,6 +242,10 @@ export const App: React.FC = () => {
               pillOpacity: merged.pillOpacity,
             });
           }
+          prevResetHourRef.current = merged.dayResetHour;
+          const loadedDayKey = getLogicalDayKey(new Date(), merged.dayResetHour);
+          activeDayKeyRef.current = loadedDayKey;
+          setActiveDayKey(loadedDayKey);
           setSettings(merged);
           setSessions(msg.payload.sessions ?? []);
           setCustomChimeDataUrl(msg.payload.customChimeDataUrl ?? null);
@@ -287,7 +308,84 @@ export const App: React.FC = () => {
     return unsub;
   }, [toggleTimer]);
 
-  const todayCount = useMemo(() => countTodayFocusSessions(sessions), [sessions]);
+  // Sync active logical day immediately when user changes dayResetHour in Settings
+  useEffect(() => {
+    const normalized = clampDayResetHour(settings.dayResetHour);
+    if (prevResetHourRef.current !== normalized) {
+      prevResetHourRef.current = normalized;
+      const nextKey = getLogicalDayKey(new Date(), normalized);
+      activeDayKeyRef.current = nextKey;
+      setActiveDayKey(nextKey);
+    }
+  }, [settings.dayResetHour]);
+
+  const checkDayRollover = useCallback(() => {
+    const resetHour = clampDayResetHour(settingsRef.current.dayResetHour);
+    const currentDayKey = getLogicalDayKey(new Date(), resetHour);
+    if (currentDayKey === activeDayKeyRef.current) return;
+
+    // Defer rollover while a timer is running or paused so an active session is never disrupted
+    if (snapshotRef.current.status !== 'idle') return;
+
+    activeDayKeyRef.current = currentDayKey;
+    setActiveDayKey(currentDayKey);
+
+    const newDayFocusCount = countTodayFocusSessions(
+      sessionsRef.current,
+      resetHour,
+      currentDayKey,
+    );
+    if (newDayFocusCount === 0) {
+      engineRef.current?.resetCycle();
+    } else {
+      const interval = Math.max(1, settingsRef.current.longBreakInterval);
+      const mod = newDayFocusCount % interval;
+      const syncedCycle = mod === 0 && snapshotRef.current.phase === 'longBreak' ? interval : mod;
+      engineRef.current?.setCycleCount(syncedCycle);
+    }
+  }, []);
+
+  // Watch for logical day rollover (exact cutoff timer + wake/focus/interval fallbacks)
+  useEffect(() => {
+    let timeoutId: number | null = null;
+    const scheduleNext = () => {
+      const ms = getMsUntilNextDayReset(new Date(), settings.dayResetHour);
+      timeoutId = window.setTimeout(() => {
+        checkDayRollover();
+        scheduleNext();
+      }, ms);
+    };
+
+    scheduleNext();
+    const intervalId = window.setInterval(checkDayRollover, 60_000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        checkDayRollover();
+      }
+    };
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    return () => {
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [settings.dayResetHour, checkDayRollover]);
+
+  // Complete any deferred day rollover as soon as the timer returns to idle
+  useEffect(() => {
+    if (snapshot.status === 'idle') {
+      checkDayRollover();
+    }
+  }, [snapshot.status, checkDayRollover]);
+
+  const todayCount = useMemo(
+    () => countTodayFocusSessions(sessions, settings.dayResetHour, activeDayKey),
+    [sessions, settings.dayResetHour, activeDayKey],
+  );
 
   const cardTheme = resolveThemeMode(settings.theme, systemPrefersLight);
   const pillTheme =

@@ -131,6 +131,13 @@ export class TimerEngine {
     this.emitChange();
   }
 
+  public setCycleCount(count: number): void {
+    const next = Math.max(0, Math.floor(count));
+    if (this.cycleCount === next) return;
+    this.cycleCount = next;
+    this.emitChange();
+  }
+
   public destroy(): void {
     this.stopTicker();
   }

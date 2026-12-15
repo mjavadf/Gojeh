@@ -48,14 +48,23 @@ internal sealed class StorageService
         WriteJsonAtomic(_sessionsPath, sessions);
     }
 
-    public List<SessionRecord> ClearTodaySessions()
+    public List<SessionRecord> ClearTodaySessions(int dayResetHour = 5)
     {
-        var today = DateTime.Now.Date;
+        var today = GetLogicalDay(DateTime.Now, dayResetHour);
         var remaining = LoadSessions()
-            .Where(s => !DateTime.TryParse(s.CompletedAt, out var dt) || dt.ToLocalTime().Date != today)
+            .Where(s =>
+                !DateTimeOffset.TryParse(s.CompletedAt, out var dto) ||
+                GetLogicalDay(dto.ToLocalTime().DateTime, dayResetHour) != today)
             .ToList();
         WriteJsonAtomic(_sessionsPath, remaining);
         return remaining;
+    }
+
+    private static DateOnly GetLogicalDay(DateTime localTime, int dayResetHour)
+    {
+        int resetHour = Math.Clamp(dayResetHour, 0, 6);
+        var date = DateOnly.FromDateTime(localTime);
+        return localTime.Hour < resetHour ? date.AddDays(-1) : date;
     }
 
     public (string FileName, string DataUrl)? SaveCustomChime(string sourcePath)

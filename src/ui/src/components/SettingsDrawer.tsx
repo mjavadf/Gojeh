@@ -2,11 +2,15 @@ import React, { useEffect, useState } from 'react';
 import {
   ACCENT_SWATCHES,
   ChimePreset,
+  clampDayResetHour,
+  formatDayResetHour,
   getThemeLook,
   GojehSettings,
   hexToRgba,
   isLightSurfaceTheme,
+  MAX_DAY_RESET_HOUR,
   MediaStatus,
+  MIN_DAY_RESET_HOUR,
   Phase,
   PHASE_META,
   ResolvedTheme,
@@ -340,6 +344,48 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     onChange={(e) => onChange({ autoStartFocus: e.target.checked })}
                   />
                 </label>
+
+                <div
+                  className="setting-row"
+                  title="Sessions completed before this hour count toward the previous day"
+                >
+                  <span>New day starts at</span>
+                  <div className="stepper">
+                    <button
+                      type="button"
+                      disabled={clampDayResetHour(settings.dayResetHour) <= MIN_DAY_RESET_HOUR}
+                      aria-label="Earlier day reset hour"
+                      onClick={() =>
+                        onChange({
+                          dayResetHour: Math.max(
+                            MIN_DAY_RESET_HOUR,
+                            clampDayResetHour(settings.dayResetHour) - 1,
+                          ),
+                        })
+                      }
+                    >
+                      −
+                    </button>
+                    <span className="stepper-value-time">
+                      {formatDayResetHour(settings.dayResetHour)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={clampDayResetHour(settings.dayResetHour) >= MAX_DAY_RESET_HOUR}
+                      aria-label="Later day reset hour"
+                      onClick={() =>
+                        onChange({
+                          dayResetHour: Math.min(
+                            MAX_DAY_RESET_HOUR,
+                            clampDayResetHour(settings.dayResetHour) + 1,
+                          ),
+                        })
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
 
                 <div className="setting-row">
                   <span>

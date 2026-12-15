@@ -29,6 +29,7 @@ internal sealed class GojehSettings
     public int? ShortBreakDurationSeconds { get; set; }
     public int? LongBreakDurationSeconds { get; set; }
     public int LongBreakInterval { get; set; } = 4;
+    public int DayResetHour { get; set; } = 5; // 0..6 local hour when a new logical day starts
     public bool AutoStartBreaks { get; set; } = false;
     public bool AutoStartFocus { get; set; } = false;
     public bool SoundEnabled { get; set; } = true;

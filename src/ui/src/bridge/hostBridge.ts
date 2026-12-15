@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  getLogicalDayKey,
   GojehSettings,
   MediaStatus,
   MediaTarget,
@@ -142,9 +143,10 @@ class HostBridge {
       this.post('sessions:resetToday', {});
     } else {
       const current = this.loadFallbackState();
-      const today = new Date().toDateString();
+      const resetHour = current.settings.dayResetHour;
+      const today = getLogicalDayKey(new Date(), resetHour);
       const remaining = current.sessions.filter(
-        (s) => new Date(s.completedAt).toDateString() !== today,
+        (s) => getLogicalDayKey(new Date(s.completedAt), resetHour) !== today,
       );
       this.saveFallbackState({ ...current, sessions: remaining });
       queueMicrotask(() => {

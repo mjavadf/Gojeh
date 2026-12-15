@@ -2,6 +2,15 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.2.3] - 2026-12-15
+
+### Added
+- **Configurable Day Rollover ("New day starts at")** — choose when your logical day resets (`12 AM`–`6 AM`, default `5 AM`) in **Settings → Timer → Flow & Stats**, keeping late-night focus sessions grouped together even across app restarts.
+
+### Fixed
+- **Stale Daily Count & Cycle Dots Overnight** — daily Gojeh counts, tray tooltip stats, and cycle dots now automatically refresh when a new day begins (including after PC sleep/wake), while safely deferring rollover if a timer is actively running or paused until it returns to idle.
+- **Consistent "Reset today" Cutoff** — clearing today's stats now uses the same configured logical day cutoff as the daily counter.
+
 ## [1.2.2] - 2026-12-14
 
 ### Improved

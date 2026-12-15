@@ -1421,6 +1421,17 @@ button:focus-visible {
   color: var(--text);
 }
 
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.stepper-value-time {
+  min-width: 44px;
+  text-align: center;
+}
+
 .volume-row {
   display: flex;
   align-items: center;
