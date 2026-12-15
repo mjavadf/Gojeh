@@ -56,6 +56,7 @@ Windows' built-in timer feels clunky, while most polished Pomodoro apps are eith
 - **Right-Click Inline Time Edit** — Right-click the `MM:SS` readout (Card or Mini Pill) to type minutes (`40`, `1.5`) or exact `MM:SS` (`12:30`) — saved automatically.
 
 ### Music & Atmosphere *(Zero Login, Zero API Keys)*
+- **Built-in Ambient Soundscape (`N`)** — Infinite zero-loop stereo **Brown**, **Pink**, **White**, and **Speech Blocker** (vocal-band chatter masker) synthesized in real time via Web Audio (`0 KB` audio assets), with multi-layer mixing, a **Warm ↔ Bright Tone** slider, Focus-only or continuous playback, chime ducking, and seamless layering underneath Spotify.
 - **Native Spotify & Media Sync** — Uses Windows' built-in media session API (GSMTC), working out of the box with **Spotify Free & Premium** (and optionally any Windows media app):
   - Automatically plays music when Focus starts and pauses when Focus pauses or finishes.
 - **3 Switchable Backdrops** — Choose between **Phase**, **Blur Cover** (live blurred album art), or **Cover Color** (vibrant palette extracted in real time from the current track).
@@ -94,7 +95,8 @@ Download the latest version from **[GitHub Releases](https://github.com/mjavadf/
 | In-app | `R` / `S` | Reset / Skip phase |
 | In-app | `M` | Toggle Mini Pill / Full Card |
 | In-app | `P` | Toggle Always on Top |
-| In-app | `T` | Toggle Dark / Light theme |
+| In-app | `N` | Toggle Ambient Soundscape |
+| In-app | `T` | Cycle Theme |
 | In-app | `,` | Open / Close Settings |
 | In-app | `Esc` | Close Settings or hide to tray |
 | In-app | **Right-click `MM:SS`** | Edit duration inline (persisted) |

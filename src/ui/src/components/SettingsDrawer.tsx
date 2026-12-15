@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   ACCENT_SWATCHES,
+  AMBIENT_SOUNDS,
+  AmbientSoundId,
   ChimePreset,
+  clampAmbientTone,
   clampDayResetHour,
+  formatAmbientTone,
   formatDayResetHour,
   getThemeLook,
   GojehSettings,
@@ -43,6 +47,10 @@ interface SettingsDrawerProps {
   formattedTime: string;
   onChange: (patch: Partial<GojehSettings>) => void;
   onUpdateThemeLook: (theme: ResolvedTheme, patch: Partial<ThemeLookProfile>) => void;
+  onToggleAmbientEnabled: (enabled: boolean) => void;
+  onToggleAmbientLayer: (id: AmbientSoundId) => void;
+  onAmbientVolumeChange: (volume: number) => void;
+  onAmbientToneChange: (tone: number) => void;
   onRefreshMediaStatus: () => void;
   onPickCustomChime: () => void;
   onTestSound: (presetOverride?: ChimePreset) => void;
@@ -99,6 +107,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   formattedTime,
   onChange,
   onUpdateThemeLook,
+  onToggleAmbientEnabled,
+  onToggleAmbientLayer,
+  onAmbientVolumeChange,
+  onAmbientToneChange,
   onRefreshMediaStatus,
   onPickCustomChime,
   onTestSound,
@@ -767,8 +779,98 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           )}
 
           {activeTab === 'music' && (
-            <section className="setting-group">
-              <h3 className="group-label">Spotify &amp; Media Sync</h3>
+            <>
+              <section className="setting-group">
+                <h3 className="group-label">Ambient Soundscape</h3>
+
+                <label className="toggle-row">
+                  <span>Enable ambient noise</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.ambientEnabled)}
+                    onChange={(e) => onToggleAmbientEnabled(e.target.checked)}
+                  />
+                </label>
+
+                <div className="chime-grid">
+                  {AMBIENT_SOUNDS.map((sound) => {
+                    const active =
+                      Boolean(settings.ambientEnabled) &&
+                      (settings.ambientMix?.[sound.id] ?? 0) > 0.001;
+                    return (
+                      <button
+                        key={sound.id}
+                        type="button"
+                        className={`chime-chip ${active ? 'is-active' : ''}`}
+                        onClick={() => onToggleAmbientLayer(sound.id)}
+                        title={sound.tagline}
+                      >
+                        {sound.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="volume-row">
+                  <span className="muted-inline" style={{ fontSize: 11.5, minWidth: 52 }}>
+                    Vol {Math.round((settings.ambientVolume ?? 0.5) * 100)}%
+                  </span>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={settings.ambientVolume ?? 0.5}
+                    onChange={(e) => onAmbientVolumeChange(parseFloat(e.target.value))}
+                    aria-label="Ambient volume"
+                  />
+                </div>
+
+                <div className="volume-row">
+                  <button
+                    type="button"
+                    className="soundscape-tone-reset"
+                    style={{ minWidth: 52, textAlign: 'left' }}
+                    onClick={() => onAmbientToneChange(0)}
+                    title="Click to reset tone to Neutral"
+                  >
+                    {formatAmbientTone(settings.ambientTone)}
+                  </button>
+                  <input
+                    type="range"
+                    min={-1}
+                    max={1}
+                    step={0.05}
+                    value={clampAmbientTone(settings.ambientTone)}
+                    onChange={(e) => onAmbientToneChange(parseFloat(e.target.value))}
+                    onDoubleClick={() => onAmbientToneChange(0)}
+                    aria-label="Ambient tone"
+                  />
+                </div>
+
+                <div className="setting-row">
+                  <span>Play during</span>
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      className={settings.ambientSyncMode !== 'always' ? 'is-active' : ''}
+                      onClick={() => onChange({ ambientSyncMode: 'focusOnly' })}
+                    >
+                      Focus only
+                    </button>
+                    <button
+                      type="button"
+                      className={settings.ambientSyncMode === 'always' ? 'is-active' : ''}
+                      onClick={() => onChange({ ambientSyncMode: 'always' })}
+                    >
+                      Always
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section className="setting-group">
+                <h3 className="group-label">Spotify &amp; Media Sync</h3>
 
               <label className="toggle-row">
                 <span>Play on Focus, pause on break</span>
@@ -838,7 +940,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   Check
                 </button>
               </div>
-            </section>
+              </section>
+            </>
           )}
 
           {activeTab === 'system' && (

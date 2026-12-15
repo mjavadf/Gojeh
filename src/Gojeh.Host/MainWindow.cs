@@ -200,12 +200,20 @@ internal sealed class MainWindow : Window
 
     private void WireTrayEvents()
     {
-        _tray.UpdateChecks(isMiniMode: false, isAlwaysOnTop: _settings.AlwaysOnTop);
+        _tray.UpdateChecks(isMiniMode: false, isAlwaysOnTop: _settings.AlwaysOnTop, isAmbientEnabled: _settings.AmbientEnabled);
         _tray.WindowIconChanged += nextIcon => Dispatcher.BeginInvoke(() => ApplyWindowIcon(nextIcon));
 
         _tray.ToggleWindowRequested += () => Dispatcher.BeginInvoke(ToggleVisibility);
         _tray.ToggleTimerRequested += () => Dispatcher.BeginInvoke(() => SendToUi("command:toggleTimer"));
         _tray.SkipPhaseRequested += () => Dispatcher.BeginInvoke(() => SendToUi("command:skipPhase"));
+        _tray.ToggleAmbientRequested += () => Dispatcher.BeginInvoke(() =>
+        {
+            var next = !_settings.AmbientEnabled;
+            _settings.AmbientEnabled = next;
+            _storage.SaveSettings(_settings);
+            _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop, next);
+            SendToUi("command:setAmbientEnabled", new { enabled = next });
+        });
         _tray.ToggleMiniModeRequested += () => Dispatcher.BeginInvoke(() =>
         {
             var next = _mode == "mini" ? "card" : "mini";
@@ -219,7 +227,7 @@ internal sealed class MainWindow : Window
             _settings.AlwaysOnTop = next;
             _storage.SaveSettings(_settings);
             Topmost = _mode == "mini" || next;
-            _tray.UpdateChecks(_mode == "mini", next);
+            _tray.UpdateChecks(_mode == "mini", next, _settings.AmbientEnabled);
             SendToUi("command:setAlwaysOnTop", new { enabled = next });
         });
         _tray.QuitRequested += () => Dispatcher.BeginInvoke(() =>
@@ -377,7 +385,7 @@ internal sealed class MainWindow : Window
                     {
                         _settings.AlwaysOnTop = payload.Enabled;
                         Topmost = _mode == "mini" || payload.Enabled;
-                        _tray.UpdateChecks(_mode == "mini", payload.Enabled);
+                        _tray.UpdateChecks(_mode == "mini", payload.Enabled, _settings.AmbientEnabled);
                     }
                     break;
                 }
@@ -402,6 +410,8 @@ internal sealed class MainWindow : Window
                             _settings.MediaTarget,
                             StringComparison.OrdinalIgnoreCase);
                         updated.DayResetHour = Math.Clamp(updated.DayResetHour, 0, 6);
+                        updated.AmbientVolume = Math.Clamp(updated.AmbientVolume, 0.0, 1.0);
+                        updated.AmbientTone = Math.Clamp(updated.AmbientTone, -1.0, 1.0);
                         _settings = updated;
                         _storage.SaveSettings(_settings);
                         if (startupChanged)
@@ -413,7 +423,7 @@ internal sealed class MainWindow : Window
                             _ = _media.SetWatchTargetAsync(_settings.MediaTarget);
                         }
                         Topmost = _mode == "mini" || _settings.AlwaysOnTop;
-                        _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop);
+                        _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop, _settings.AmbientEnabled);
                     }
                     break;
                 }
@@ -771,7 +781,7 @@ internal sealed class MainWindow : Window
 
         Topmost = _mode == "mini" || _settings.AlwaysOnTop;
         ApplyModeBounds(_mode);
-        _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop);
+        _tray.UpdateChecks(_mode == "mini", _settings.AlwaysOnTop, _settings.AmbientEnabled);
         UpdateMiniTopmostTimer();
         EnsureMiniAboveTaskbar();
     }

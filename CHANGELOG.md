@@ -2,6 +2,16 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.3.0] - 2026-12-15
+
+### Added
+- **Built-in Ambient Soundscape (Zero Audio Assets, 100% Offline)** — real-time infinite-stream stereo `AudioWorklet` noise generator with zero looping seams and zero idle CPU when silenced:
+  - **Brown (`−6 dB/oct`)**, **Pink (`−3 dB/oct`)**, **White (`0 dB/oct`)**, and **Speech Blocker** (LTASS vocal-band masking curve across `250 Hz – 4 kHz` to blur nearby chatter without ear fatigue).
+  - **Multi-Layer Mixer & Tone Control** — blend any combination of noises with per-layer balance sliders, master volume, and a Baxandall **Tone (`Warm ↔ Neutral ↔ Bright`)** slider.
+  - **Quick Soundscape Popover & Theme Polish** — accessible from the title bar waveform button (with animated playing bars) and **Settings → Music**, styled across all 5 themes (`Dark`, `Light`, `Aurora`, `Paper`, `Max Focus`).
+  - **Focus Sync, Live Preview & Chime Ducking** — choose **Focus only** (auto-fades in on Focus, out on pause/break, with live preview while adjusting) or **Always** (continuous), with automatic volume ducking when completion chimes play.
+  - **Quick Toggles** — press **`N`** anytime to toggle ambient soundscape (with HUD toast) or toggle **Ambient Sound** from the Windows system tray menu.
+
 ## [1.2.3] - 2026-12-15
 
 ### Added

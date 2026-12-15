@@ -1,5 +1,5 @@
 import React from 'react';
-import { Phase } from '../engine/types';
+import { AmbientSoundId, Phase } from '../engine/types';
 
 interface IconProps {
   size?: number;
@@ -335,6 +335,64 @@ export const SlidersIcon: React.FC<IconProps> = ({ size = 13 }) => (
     <circle cx="15" cy="17" r="2" fill="currentColor" stroke="none" />
   </svg>
 );
+
+export const SoundWaveIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.1"
+    strokeLinecap="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <line className="sw-bar sw-bar-1" x1="4" y1="10" x2="4" y2="14" />
+    <line className="sw-bar sw-bar-2" x1="9.3" y1="6" x2="9.3" y2="18" />
+    <line className="sw-bar sw-bar-3" x1="14.7" y1="8" x2="14.7" y2="16" />
+    <line className="sw-bar sw-bar-4" x1="20" y1="10.5" x2="20" y2="13.5" />
+  </svg>
+);
+
+export const AmbientSoundIcon: React.FC<{ id: AmbientSoundId; size?: number }> = ({
+  id,
+  size = 14,
+}) => {
+  switch (id) {
+    case 'brown':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M3 15c2.2-2.6 4.4-2.6 6.6 0s4.4 2.6 6.6 0 3.3-2.6 4.8 0" />
+          <path d="M3 10c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 3.3-2.2 4.8 0" opacity="0.55" />
+        </svg>
+      );
+    case 'pink':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M3 12c1.8-4.5 3.6-4.5 5.4 0s3.6 4.5 5.4 0 3.6-4.5 5.4 0" />
+          <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case 'white':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <line x1="4" y1="12" x2="4" y2="12" />
+          <line x1="8" y1="7" x2="8" y2="17" />
+          <line x1="12" y1="4" x2="12" y2="20" />
+          <line x1="16" y1="8" x2="16" y2="16" />
+          <line x1="20" y1="11" x2="20" y2="13" />
+        </svg>
+      );
+    case 'speech':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 6.5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-4.5L7 19.5v-4H8a3 3 0 0 1-3-3v-6Z" opacity="0.65" />
+          <line x1="4" y1="4" x2="20" y2="20" />
+        </svg>
+      );
+  }
+};
 
 /**
  * Slow GPU-composited aurora ribbons behind Aurora Glass surfaces.

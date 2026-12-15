@@ -3,7 +3,7 @@ import { ChimePreset, Phase } from './types';
 let sharedCtx: AudioContext | null = null;
 let activeCustomAudio: HTMLAudioElement | null = null;
 
-function getAudioContext(): AudioContext | null {
+export function getSharedAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioCtx =
     window.AudioContext ||
@@ -16,6 +16,10 @@ function getAudioContext(): AudioContext | null {
     sharedCtx.resume().catch(() => {});
   }
   return sharedCtx;
+}
+
+function getAudioContext(): AudioContext | null {
+  return getSharedAudioContext();
 }
 
 /**

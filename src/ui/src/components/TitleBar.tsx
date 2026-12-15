@@ -1,10 +1,21 @@
 import React from 'react';
-import { CloseIcon, MiniModeIcon, PinIcon, SettingsIcon, TomatoMark } from './Icons';
+import {
+  CloseIcon,
+  MiniModeIcon,
+  PinIcon,
+  SettingsIcon,
+  SoundWaveIcon,
+  TomatoMark,
+} from './Icons';
 
 interface TitleBarProps {
   alwaysOnTop: boolean;
   hasUpdateAvailable: boolean;
+  ambientEnabled: boolean;
+  ambientPlaying: boolean;
+  soundscapeOpen: boolean;
   onDragStart: () => void;
+  onToggleSoundscape: () => void;
   onTogglePin: () => void;
   onEnterMiniMode: () => void;
   onToggleSettings: () => void;
@@ -14,7 +25,11 @@ interface TitleBarProps {
 export const TitleBar: React.FC<TitleBarProps> = ({
   alwaysOnTop,
   hasUpdateAvailable,
+  ambientEnabled,
+  ambientPlaying,
+  soundscapeOpen,
   onDragStart,
+  onToggleSoundscape,
   onTogglePin,
   onEnterMiniMode,
   onToggleSettings,
@@ -36,6 +51,25 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       </div>
 
       <div className="titlebar-actions">
+        <button
+          type="button"
+          className={`icon-btn icon-btn-soundscape ${
+            ambientEnabled || soundscapeOpen ? 'is-active' : ''
+          } ${ambientPlaying ? 'is-playing' : ''}`}
+          onClick={onToggleSoundscape}
+          title={
+            ambientPlaying
+              ? 'Ambient Soundscape — Playing (N to toggle)'
+              : ambientEnabled
+                ? 'Ambient Soundscape — Armed for Focus (N to toggle)'
+                : 'Ambient Soundscape (N to toggle)'
+          }
+          aria-label="Ambient soundscape"
+          aria-expanded={soundscapeOpen}
+        >
+          <SoundWaveIcon size={14} className="soundwave-svg" />
+        </button>
+
         <button
           type="button"
           className={`icon-btn ${alwaysOnTop ? 'is-active' : ''}`}

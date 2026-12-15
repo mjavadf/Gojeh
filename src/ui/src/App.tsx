@@ -9,20 +9,26 @@ import { OnboardingWizard } from './components/OnboardingWizard';
 import { PhaseTabs } from './components/PhaseTabs';
 import { ResizeHandles } from './components/ResizeHandles';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { SoundscapePopover } from './components/SoundscapePopover';
 import { TimerRing } from './components/TimerRing';
 import { TitleBar } from './components/TitleBar';
+import { AmbientEngine } from './engine/ambientEngine';
 import { playCompletionChime, playSoftClick } from './engine/soundEngine';
 import { TimerEngine } from './engine/timerEngine';
 import {
+  AmbientSoundId,
   ChimePreset,
+  clampAmbientTone,
   clampDayResetHour,
   countTodayFocusSessions,
+  DEFAULT_AMBIENT_MIX,
   DEFAULT_SETTINGS,
   formatTime,
   getLogicalDayKey,
   getMsUntilNextDayReset,
   getThemeLook,
   GojehSettings,
+  hasActiveAmbientLayers,
   hexToRgba,
   isLightSurfaceTheme,
   MediaStatus,
@@ -32,6 +38,7 @@ import {
   ResolvedTheme,
   resolveFocusAccentHex,
   resolveThemeMode,
+  sanitizeAmbientMix,
   SessionRecord,
   THEME_DISPLAY_NAMES,
   ThemeLookProfile,
@@ -50,6 +57,8 @@ export const App: React.FC = () => {
   );
   const [mode, setMode] = useState<WindowMode>('card');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [soundscapeOpen, setSoundscapeOpen] = useState(false);
+  const [ambientAuditioning, setAmbientAuditioning] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [systemPrefersLight, setSystemPrefersLight] = useState(() =>
     typeof window !== 'undefined'
@@ -80,6 +89,7 @@ export const App: React.FC = () => {
   const wasFocusRunningRef = useRef(false);
 
   const engineRef = useRef<TimerEngine | null>(null);
+  const ambientEngineRef = useRef<AmbientEngine | null>(null);
   const [snapshot, setSnapshot] = useState<TimerSnapshot>(() => ({
     phase: 'focus',
     status: 'idle',
@@ -110,6 +120,7 @@ export const App: React.FC = () => {
       }
 
       if (currentSettings.soundEnabled) {
+        ambientEngineRef.current?.duckForChime();
         playCompletionChime(
           completedPhase,
           currentSettings.soundVolume,
@@ -133,18 +144,22 @@ export const App: React.FC = () => {
     [],
   );
 
-  // Initialize TimerEngine once
+  // Initialize TimerEngine and AmbientEngine once
   useEffect(() => {
     const engine = new TimerEngine(settingsRef.current, {
       onChange: (next) => setSnapshot(next),
       onPhaseComplete: handlePhaseComplete,
     });
+    const ambient = new AmbientEngine();
     engineRef.current = engine;
+    ambientEngineRef.current = ambient;
     setSnapshot(engine.getSnapshot());
 
     return () => {
       engine.destroy();
       engineRef.current = null;
+      ambient.destroy();
+      ambientEngineRef.current = null;
       if (celebrateTimerRef.current !== null) {
         window.clearTimeout(celebrateTimerRef.current);
         celebrateTimerRef.current = null;
@@ -179,10 +194,102 @@ export const App: React.FC = () => {
     [],
   );
 
+  const showHudToast = useCallback((label: string, durationMs: number) => {
+    if (themeToastTimerRef.current !== null) {
+      window.clearTimeout(themeToastTimerRef.current);
+    }
+    setThemeToast((prev) => ({
+      label,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+    themeToastTimerRef.current = window.setTimeout(() => {
+      setThemeToast(null);
+      themeToastTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  const handleToggleAmbientEnabled = useCallback(
+    (enabled: boolean) => {
+      const currentMix = sanitizeAmbientMix(settingsRef.current.ambientMix);
+      const nextMix =
+        enabled && !hasActiveAmbientLayers(currentMix) ? { ...DEFAULT_AMBIENT_MIX } : currentMix;
+      updateSettings({ ambientEnabled: enabled, ambientMix: nextMix });
+      setAmbientAuditioning(enabled);
+    },
+    [updateSettings],
+  );
+
+  const handleToggleAmbientLayer = useCallback(
+    (id: AmbientSoundId) => {
+      const current = settingsRef.current;
+      const mix = sanitizeAmbientMix(current.ambientMix);
+      const isSelected = (mix[id] ?? 0) > 0.001;
+
+      if (!current.ambientEnabled) {
+        // Picking a sound while ambient is off enables ambient with only that sound
+        const preservedLevel = isSelected ? (mix[id] ?? 0.7) : 0.7;
+        updateSettings({ ambientEnabled: true, ambientMix: { [id]: preservedLevel } });
+        setAmbientAuditioning(true);
+        return;
+      }
+
+      if (isSelected) {
+        const nextMix = { ...mix };
+        delete nextMix[id];
+        const remaining = hasActiveAmbientLayers(nextMix);
+        updateSettings({
+          ambientEnabled: remaining,
+          ambientMix: nextMix,
+        });
+        if (!remaining) {
+          setAmbientAuditioning(false);
+        }
+      } else {
+        updateSettings({ ambientMix: { ...mix, [id]: 0.7 } });
+        setAmbientAuditioning(true);
+      }
+    },
+    [updateSettings],
+  );
+
+  const handleAmbientLayerVolume = useCallback(
+    (id: AmbientSoundId, volume: number) => {
+      const clamped = Math.min(1, Math.max(0.05, Math.round(volume * 100) / 100));
+      const mix = sanitizeAmbientMix(settingsRef.current.ambientMix);
+      updateSettings({ ambientMix: { ...mix, [id]: clamped } });
+      if (settingsRef.current.ambientEnabled) {
+        setAmbientAuditioning(true);
+      }
+    },
+    [updateSettings],
+  );
+
+  const handleAmbientMasterVolume = useCallback(
+    (volume: number) => {
+      const clamped = Math.min(1, Math.max(0.05, Math.round(volume * 100) / 100));
+      updateSettings({ ambientVolume: clamped });
+      if (settingsRef.current.ambientEnabled) {
+        setAmbientAuditioning(true);
+      }
+    },
+    [updateSettings],
+  );
+
+  const handleAmbientToneChange = useCallback(
+    (tone: number) => {
+      updateSettings({ ambientTone: clampAmbientTone(tone) });
+      if (settingsRef.current.ambientEnabled) {
+        setAmbientAuditioning(true);
+      }
+    },
+    [updateSettings],
+  );
+
   const switchMode = useCallback((nextMode: WindowMode) => {
     setMode(nextMode);
     if (nextMode === 'mini') {
       setSettingsOpen(false);
+      setSoundscapeOpen(false);
     }
     hostBridge.setWindowMode(nextMode);
   }, []);
@@ -220,10 +327,27 @@ export const App: React.FC = () => {
     const unsub = hostBridge.subscribe((msg) => {
       switch (msg.type) {
         case 'state:loaded': {
+          const rawMix = msg.payload.settings?.ambientMix;
+          const loadedMix =
+            rawMix === undefined || rawMix === null
+              ? { ...DEFAULT_AMBIENT_MIX }
+              : sanitizeAmbientMix(rawMix);
+          const resolvedMix =
+            msg.payload.settings?.ambientEnabled && !hasActiveAmbientLayers(loadedMix)
+              ? { ...DEFAULT_AMBIENT_MIX }
+              : loadedMix;
           let merged: GojehSettings = {
             ...DEFAULT_SETTINGS,
             ...msg.payload.settings,
             dayResetHour: clampDayResetHour(msg.payload.settings?.dayResetHour),
+            ambientVolume: Math.min(
+              1,
+              Math.max(0.05, msg.payload.settings?.ambientVolume ?? DEFAULT_SETTINGS.ambientVolume),
+            ),
+            ambientTone: clampAmbientTone(msg.payload.settings?.ambientTone),
+            ambientSyncMode:
+              msg.payload.settings?.ambientSyncMode === 'always' ? 'always' : 'focusOnly',
+            ambientMix: resolvedMix,
           };
           // Seed the active theme profile once when upgrading from earlier versions without themeProfiles
           if (!merged.themeProfiles) {
@@ -284,19 +408,40 @@ export const App: React.FC = () => {
           break;
         case 'command:setMode':
           setMode(msg.payload.mode);
-          if (msg.payload.mode === 'mini') setSettingsOpen(false);
+          if (msg.payload.mode === 'mini') {
+            setSettingsOpen(false);
+            setSoundscapeOpen(false);
+          }
           break;
         case 'command:setSettingsOpen':
           setSettingsOpen(Boolean(msg.payload.open));
+          if (msg.payload.open) setSoundscapeOpen(false);
           break;
         case 'command:openOnboarding':
           setSettingsOpen(false);
+          setSoundscapeOpen(false);
           setMode('card');
           setOnboardingOpen(true);
           break;
         case 'command:setAlwaysOnTop':
           setSettings((prev) => {
             const next = { ...prev, alwaysOnTop: msg.payload.enabled };
+            hostBridge.saveSettings(next);
+            return next;
+          });
+          break;
+        case 'command:setAmbientEnabled':
+          setSettings((prev) => {
+            const mix = sanitizeAmbientMix(prev.ambientMix);
+            const nextMix =
+              msg.payload.enabled && !hasActiveAmbientLayers(mix)
+                ? { ...DEFAULT_AMBIENT_MIX }
+                : mix;
+            const next = {
+              ...prev,
+              ambientEnabled: msg.payload.enabled,
+              ambientMix: nextMix,
+            };
             hostBridge.saveSettings(next);
             return next;
           });
@@ -429,6 +574,41 @@ export const App: React.FC = () => {
     });
   }, [snapshot.phase, snapshot.status, progressStep, formattedTime, todayCount, activeAccentHex]);
 
+  // End live ambient preview once both Soundscape popover and Settings are closed
+  useEffect(() => {
+    if (!soundscapeOpen && !settingsOpen && ambientAuditioning) {
+      setAmbientAuditioning(false);
+    }
+  }, [soundscapeOpen, settingsOpen, ambientAuditioning]);
+
+  // Procedural ambient soundscape playback (syncs with Focus or runs continuously)
+  const isFocusRunning = snapshot.phase === 'focus' && snapshot.status === 'running';
+  const activeAmbientMix = useMemo(
+    () => sanitizeAmbientMix(settings.ambientMix),
+    [settings.ambientMix],
+  );
+  const hasAmbientLayers = hasActiveAmbientLayers(activeAmbientMix);
+  const ambientPreviewing =
+    Boolean(settings.ambientEnabled) &&
+    hasAmbientLayers &&
+    settings.ambientSyncMode !== 'always' &&
+    !isFocusRunning &&
+    ambientAuditioning &&
+    (soundscapeOpen || settingsOpen);
+  const shouldPlayAmbient =
+    Boolean(settings.ambientEnabled) &&
+    hasAmbientLayers &&
+    (settings.ambientSyncMode === 'always' || isFocusRunning || ambientPreviewing);
+
+  useEffect(() => {
+    ambientEngineRef.current?.update(
+      shouldPlayAmbient,
+      settings.ambientVolume ?? DEFAULT_SETTINGS.ambientVolume,
+      activeAmbientMix,
+      settings.ambientTone ?? 0,
+    );
+  }, [shouldPlayAmbient, settings.ambientVolume, activeAmbientMix, settings.ambientTone]);
+
   // Sync Windows media player (Spotify / Any) with Focus running state
   useEffect(() => {
     const isFocusRunning = snapshot.phase === 'focus' && snapshot.status === 'running';
@@ -511,6 +691,19 @@ export const App: React.FC = () => {
       } else if (e.key === 'p' || e.key === 'P') {
         e.preventDefault();
         updateSettings({ alwaysOnTop: !settingsRef.current.alwaysOnTop });
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        const nextEnabled = !settingsRef.current.ambientEnabled;
+        handleToggleAmbientEnabled(nextEnabled);
+        showHudToast(
+          nextEnabled
+            ? settingsRef.current.ambientSyncMode === 'always' ||
+              (snapshotRef.current.phase === 'focus' && snapshotRef.current.status === 'running')
+              ? 'Soundscape · On'
+              : 'Soundscape · Ready for Focus'
+            : 'Soundscape · Off',
+          mode === 'mini' ? 1150 : 1450,
+        );
       } else if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
         const nextIdx = (THEME_CYCLE.indexOf(activeTheme) + 1) % THEME_CYCLE.length;
@@ -520,28 +713,18 @@ export const App: React.FC = () => {
         } else {
           updateSettings({ theme: nextTheme });
         }
-        if (themeToastTimerRef.current !== null) {
-          window.clearTimeout(themeToastTimerRef.current);
-        }
-        setThemeToast((prev) => ({
-          label: THEME_DISPLAY_NAMES[nextTheme],
-          seq: (prev?.seq ?? 0) + 1,
-        }));
-        themeToastTimerRef.current = window.setTimeout(
-          () => {
-            setThemeToast(null);
-            themeToastTimerRef.current = null;
-          },
-          mode === 'mini' ? 1150 : 1450,
-        );
+        showHudToast(THEME_DISPLAY_NAMES[nextTheme], mode === 'mini' ? 1150 : 1450);
       } else if (e.key === ',') {
         e.preventDefault();
         if (mode === 'card') {
+          setSoundscapeOpen(false);
           setSettingsOpen((v) => !v);
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
-        if (settingsOpen) {
+        if (soundscapeOpen) {
+          setSoundscapeOpen(false);
+        } else if (settingsOpen) {
           setSettingsOpen(false);
         } else {
           hostBridge.hideToTray();
@@ -551,7 +734,18 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTheme, mode, onboardingOpen, settingsOpen, switchMode, toggleTimer, updateSettings]);
+  }, [
+    activeTheme,
+    handleToggleAmbientEnabled,
+    mode,
+    onboardingOpen,
+    settingsOpen,
+    showHudToast,
+    soundscapeOpen,
+    switchMode,
+    toggleTimer,
+    updateSettings,
+  ]);
 
   const isRunning = snapshot.status === 'running';
 
@@ -690,10 +884,20 @@ export const App: React.FC = () => {
       <TitleBar
         alwaysOnTop={settings.alwaysOnTop}
         hasUpdateAvailable={updateState.status === 'available'}
+        ambientEnabled={Boolean(settings.ambientEnabled)}
+        ambientPlaying={shouldPlayAmbient}
+        soundscapeOpen={soundscapeOpen}
         onDragStart={() => hostBridge.startWindowDrag()}
+        onToggleSoundscape={() => {
+          setSettingsOpen(false);
+          setSoundscapeOpen((v) => !v);
+        }}
         onTogglePin={() => updateSettings({ alwaysOnTop: !settings.alwaysOnTop })}
         onEnterMiniMode={() => switchMode('mini')}
-        onToggleSettings={() => setSettingsOpen((v) => !v)}
+        onToggleSettings={() => {
+          setSoundscapeOpen(false);
+          setSettingsOpen((v) => !v);
+        }}
         onHideToTray={() => hostBridge.hideToTray()}
       />
 
@@ -756,6 +960,24 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      <SoundscapePopover
+        open={soundscapeOpen}
+        enabled={Boolean(settings.ambientEnabled)}
+        playing={shouldPlayAmbient}
+        previewing={ambientPreviewing}
+        volume={settings.ambientVolume ?? DEFAULT_SETTINGS.ambientVolume}
+        tone={settings.ambientTone ?? 0}
+        syncMode={settings.ambientSyncMode === 'always' ? 'always' : 'focusOnly'}
+        mix={activeAmbientMix}
+        onToggleEnabled={handleToggleAmbientEnabled}
+        onToggleLayer={handleToggleAmbientLayer}
+        onLayerVolume={handleAmbientLayerVolume}
+        onMasterVolume={handleAmbientMasterVolume}
+        onToneChange={handleAmbientToneChange}
+        onSyncModeChange={(ambientSyncMode) => updateSettings({ ambientSyncMode })}
+        onClose={() => setSoundscapeOpen(false)}
+      />
+
       <SettingsDrawer
         open={settingsOpen}
         settings={settings}
@@ -769,16 +991,21 @@ export const App: React.FC = () => {
         formattedTime={formattedTime}
         onChange={updateSettings}
         onUpdateThemeLook={updateThemeLook}
+        onToggleAmbientEnabled={handleToggleAmbientEnabled}
+        onToggleAmbientLayer={handleToggleAmbientLayer}
+        onAmbientVolumeChange={handleAmbientMasterVolume}
+        onAmbientToneChange={handleAmbientToneChange}
         onRefreshMediaStatus={() => hostBridge.requestMediaStatus(settings.mediaTarget)}
         onPickCustomChime={() => hostBridge.pickCustomChime()}
-        onTestSound={(presetOverride?: ChimePreset) =>
+        onTestSound={(presetOverride?: ChimePreset) => {
+          ambientEngineRef.current?.duckForChime(1400);
           playCompletionChime(
             'focus',
             settings.soundVolume,
             presetOverride ?? settings.chimePreset,
             customChimeDataUrl,
-          )
-        }
+          );
+        }}
         onResetTodayStats={() => {
           hostBridge.resetTodaySessions();
           engineRef.current?.resetCycle();

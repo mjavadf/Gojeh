@@ -41,6 +41,11 @@ internal sealed class GojehSettings
     public bool LaunchAtStartup { get; set; } = false;
     public bool MediaAutoControl { get; set; } = true;
     public string MediaTarget { get; set; } = "spotify";
+    public bool AmbientEnabled { get; set; } = false;
+    public double AmbientVolume { get; set; } = 0.5; // 0..1
+    public double AmbientTone { get; set; } = 0.0; // -1..1 (Warm <-> Bright)
+    public string AmbientSyncMode { get; set; } = "focusOnly"; // "focusOnly" | "always"
+    public Dictionary<string, double>? AmbientMix { get; set; }
     public string BackgroundMode { get; set; } = "phase"; // "phase" | "blurredCover" | "coverColor"
     public string Theme { get; set; } = "dark"; // "dark" | "light" | "system" | "aurora" | "paper" | "maxFocus"
     public string PillTheme { get; set; } = "match"; // "match" | "dark" | "light" | "system" | "aurora" | "paper" | "maxFocus"

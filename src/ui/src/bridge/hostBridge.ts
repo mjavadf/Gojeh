@@ -33,7 +33,8 @@ export type HostInboundMessage =
   | { type: 'command:setMode'; payload: { mode: WindowMode } }
   | { type: 'command:setSettingsOpen'; payload: { open: boolean } }
   | { type: 'command:openOnboarding' }
-  | { type: 'command:setAlwaysOnTop'; payload: { enabled: boolean } };
+  | { type: 'command:setAlwaysOnTop'; payload: { enabled: boolean } }
+  | { type: 'command:setAmbientEnabled'; payload: { enabled: boolean } };
 
 interface WebViewWindow extends Window {
   chrome?: {

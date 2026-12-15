@@ -9,6 +9,7 @@ internal sealed class TrayManager : IDisposable
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _statusItem;
     private readonly ToolStripMenuItem _toggleTimerItem;
+    private readonly ToolStripMenuItem _ambientItem;
     private readonly ToolStripMenuItem _miniModeItem;
     private readonly ToolStripMenuItem _pinItem;
     private readonly Icon? _embeddedAppIcon;
@@ -18,6 +19,7 @@ internal sealed class TrayManager : IDisposable
     public event Action? ToggleWindowRequested;
     public event Action? ToggleTimerRequested;
     public event Action? SkipPhaseRequested;
+    public event Action? ToggleAmbientRequested;
     public event Action? ToggleMiniModeRequested;
     public event Action? ToggleAlwaysOnTopRequested;
     public event Action? QuitRequested;
@@ -42,6 +44,7 @@ internal sealed class TrayManager : IDisposable
 
         _toggleTimerItem = new ToolStripMenuItem("Start / Pause", null, (_, _) => ToggleTimerRequested?.Invoke());
         var skipItem = new ToolStripMenuItem("Skip Phase", null, (_, _) => SkipPhaseRequested?.Invoke());
+        _ambientItem = new ToolStripMenuItem("Ambient Sound", null, (_, _) => ToggleAmbientRequested?.Invoke());
         _miniModeItem = new ToolStripMenuItem("Mini Pill Mode", null, (_, _) => ToggleMiniModeRequested?.Invoke());
         _pinItem = new ToolStripMenuItem("Always on Top", null, (_, _) => ToggleAlwaysOnTopRequested?.Invoke());
         var showHideItem = new ToolStripMenuItem("Show / Hide", null, (_, _) => ToggleWindowRequested?.Invoke());
@@ -53,6 +56,7 @@ internal sealed class TrayManager : IDisposable
             _toggleTimerItem,
             skipItem,
             new ToolStripSeparator(),
+            _ambientItem,
             _miniModeItem,
             _pinItem,
             showHideItem,
@@ -193,10 +197,11 @@ internal sealed class TrayManager : IDisposable
         WindowIconChanged?.Invoke(nextWindowIcon);
     }
 
-    public void UpdateChecks(bool isMiniMode, bool isAlwaysOnTop)
+    public void UpdateChecks(bool isMiniMode, bool isAlwaysOnTop, bool isAmbientEnabled = false)
     {
         _miniModeItem.Checked = isMiniMode;
         _pinItem.Checked = isAlwaysOnTop;
+        _ambientItem.Checked = isAmbientEnabled;
     }
 
     public void SetTheme(bool isLight)

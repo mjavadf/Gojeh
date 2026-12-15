@@ -4,6 +4,59 @@ export type WindowMode = 'card' | 'mini';
 
 export type MediaTarget = 'spotify' | 'any';
 
+export type AmbientSoundId = 'brown' | 'pink' | 'white' | 'speech';
+
+export type AmbientSyncMode = 'focusOnly' | 'always';
+
+export type AmbientMix = Partial<Record<AmbientSoundId, number>>;
+
+export interface AmbientSoundMeta {
+  id: AmbientSoundId;
+  label: string;
+  tagline: string;
+}
+
+export const AMBIENT_SOUNDS: AmbientSoundMeta[] = [
+  { id: 'brown', label: 'Brown', tagline: 'Deep warm focus noise (−6 dB/oct)' },
+  { id: 'pink', label: 'Pink', tagline: 'Balanced natural noise (−3 dB/oct)' },
+  { id: 'white', label: 'White', tagline: 'Crisp full-spectrum noise (0 dB/oct)' },
+  { id: 'speech', label: 'Speech Blocker', tagline: 'Masks voices & office chatter (250 Hz–4 kHz)' },
+];
+
+export const DEFAULT_AMBIENT_MIX: AmbientMix = { brown: 0.7 };
+
+export function clampAmbientTone(tone: number | undefined): number {
+  if (typeof tone !== 'number' || !Number.isFinite(tone)) return 0;
+  return Math.min(1, Math.max(-1, Math.round(tone * 20) / 20));
+}
+
+export function formatAmbientTone(tone: number | undefined): string {
+  const t = clampAmbientTone(tone);
+  if (Math.abs(t) < 0.05) return 'Neutral';
+  const pct = Math.round(Math.abs(t) * 100);
+  return t < 0 ? `Warm ${pct}%` : `Bright ${pct}%`;
+}
+
+export function sanitizeAmbientMix(mix: AmbientMix | undefined | null): AmbientMix {
+  const clean: AmbientMix = {};
+  if (!mix || typeof mix !== 'object') return { ...DEFAULT_AMBIENT_MIX };
+  for (const sound of AMBIENT_SOUNDS) {
+    const val = mix[sound.id];
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0.001) {
+      clean[sound.id] = Math.min(1, Math.max(0.05, Math.round(val * 100) / 100));
+    }
+  }
+  return clean;
+}
+
+export function hasActiveAmbientLayers(mix: AmbientMix | undefined | null): boolean {
+  if (!mix) return false;
+  return AMBIENT_SOUNDS.some((s) => {
+    const v = mix[s.id];
+    return typeof v === 'number' && v > 0.001;
+  });
+}
+
 export type BackgroundMode = 'phase' | 'blurredCover' | 'coverColor';
 
 export type PillBackgroundMode = 'match' | BackgroundMode;
@@ -270,6 +323,11 @@ export interface GojehSettings {
   launchAtStartup: boolean;
   mediaAutoControl: boolean;
   mediaTarget: MediaTarget;
+  ambientEnabled: boolean;
+  ambientVolume: number; // 0..1
+  ambientTone: number; // -1..1 (Warm <-> Bright)
+  ambientSyncMode: AmbientSyncMode;
+  ambientMix: AmbientMix;
   backgroundMode: BackgroundMode;
   theme: ThemeMode;
   pillTheme: PillThemeMode;
@@ -327,6 +385,11 @@ export const DEFAULT_SETTINGS: GojehSettings = {
   launchAtStartup: false,
   mediaAutoControl: true,
   mediaTarget: 'spotify',
+  ambientEnabled: false,
+  ambientVolume: 0.5,
+  ambientTone: 0,
+  ambientSyncMode: 'focusOnly',
+  ambientMix: { brown: 0.7 },
   backgroundMode: 'phase',
   theme: 'dark',
   pillTheme: 'match',
