@@ -36,6 +36,7 @@ import { CardThemePicker, PillThemePicker } from './ThemePicker';
 
 interface SettingsDrawerProps {
   open: boolean;
+  requestedTab?: SettingsTab | null;
   settings: GojehSettings;
   todayCount: number;
   mediaStatus: MediaStatus | null;
@@ -63,7 +64,7 @@ interface SettingsDrawerProps {
   onClose: () => void;
 }
 
-type SettingsTab = 'timer' | 'look' | 'music' | 'system';
+export type SettingsTab = 'timer' | 'look' | 'music' | 'system';
 type LookTarget = 'card' | 'pill';
 
 const TABS: { id: SettingsTab; label: string }[] = [
@@ -96,6 +97,7 @@ const PREVIEW_RING_C = 2 * Math.PI * PREVIEW_RING_R;
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   open,
+  requestedTab,
   settings,
   todayCount,
   mediaStatus,
@@ -135,6 +137,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   useEffect(() => {
     if (!open) setConfirmReset(false);
   }, [open]);
+
+  useEffect(() => {
+    if (open && requestedTab) {
+      setActiveTab(requestedTab);
+    }
+  }, [open, requestedTab]);
 
   if (!open) return null;
 

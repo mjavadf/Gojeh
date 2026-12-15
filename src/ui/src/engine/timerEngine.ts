@@ -138,6 +138,23 @@ export class TimerEngine {
     this.emitChange();
   }
 
+  /** Used only by automated --capture-screenshots showcase mode. */
+  public setDemoState(
+    remainingSeconds: number,
+    totalSeconds: number,
+    cycleCount: number,
+    status: 'idle' | 'running' | 'paused',
+  ): void {
+    this.stopTicker();
+    this.phase = 'focus';
+    this.totalMs = Math.max(5000, totalSeconds * 1000);
+    this.remainingMs = Math.max(0, Math.min(this.totalMs, remainingSeconds * 1000));
+    this.cycleCount = Math.max(0, Math.floor(cycleCount));
+    this.status = status;
+    this.targetEndMs = null;
+    this.emitChange();
+  }
+
   public destroy(): void {
     this.stopTicker();
   }

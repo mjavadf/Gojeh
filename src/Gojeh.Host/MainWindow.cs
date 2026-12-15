@@ -699,46 +699,139 @@ internal sealed class MainWindow : Window
         try
         {
             Directory.CreateDirectory(outDir);
+            await Task.Delay(700);
 
-            await _media.StartWatchingAsync(_settings.MediaTarget);
-            await Task.Delay(1400);
+            var nowIso = DateTime.UtcNow.ToString("O");
+            var demoSessions = new List<SessionRecord>
+            {
+                new() { Id = "demo-1", Phase = "focus", DurationSeconds = 1500, CompletedAt = nowIso },
+                new() { Id = "demo-2", Phase = "focus", DurationSeconds = 1500, CompletedAt = nowIso },
+                new() { Id = "demo-3", Phase = "focus", DurationSeconds = 1500, CompletedAt = nowIso },
+            };
 
-            SendToUi("command:toggleTimer");
-            await Task.Delay(2500);
+            var demoCoverUrl = CreateDemoCoverDataUrl();
+            var demoMedia = new MediaStatusResponse
+            {
+                Detected = true,
+                AppName = "Spotify",
+                Track = "Midnight Study — Lo-Fi Radio",
+                IsPlaying = true,
+                ThumbnailDataUrl = demoCoverUrl,
+                CoverRgb = "238, 120, 96",
+            };
 
+            GojehSettings MakeDemoSettings(string theme, string bgMode, bool showNowPlaying, bool ambientOn = false) => new()
+            {
+                FocusMinutes = 25,
+                ShortBreakMinutes = 5,
+                LongBreakMinutes = 15,
+                LongBreakInterval = 4,
+                DayResetHour = 5,
+                Theme = theme,
+                PillTheme = theme,
+                BackgroundMode = bgMode,
+                PillBackgroundMode = "phase",
+                ShowNowPlaying = showNowPlaying,
+                NowPlayingCollapsed = false,
+                MediaAutoControl = false,
+                SoundEnabled = false,
+                AmbientEnabled = ambientOn,
+                AmbientVolume = 0.55,
+                AmbientTone = 0.0,
+                AmbientSyncMode = "focusOnly",
+                AmbientMix = new Dictionary<string, double> { ["speech"] = 0.7 },
+                OnboardingCompleted = true,
+            };
+
+            // 1. Aurora Glass theme
+            SendToUi("state:loaded", new PersistedState { Settings = MakeDemoSettings("aurora", "phase", true), Sessions = demoSessions });
+            SendToUi("media:status", demoMedia);
+            SendToUi("command:setDemoTimer", new { remainingSeconds = 1044, totalSeconds = 1500, cycleCount = 2, status = "running" });
+            await Task.Delay(700);
+            await CaptureWebViewPngAsync(Path.Combine(outDir, "theme-aurora.png"));
+
+            // 2. Paper Ember theme
+            SendToUi("state:loaded", new PersistedState { Settings = MakeDemoSettings("paper", "phase", false), Sessions = demoSessions });
+            SendToUi("command:setDemoTimer", new { remainingSeconds = 1044, totalSeconds = 1500, cycleCount = 2, status = "running" });
+            await Task.Delay(700);
+            await CaptureWebViewPngAsync(Path.Combine(outDir, "theme-paper.png"));
+
+            // 3. Max Focus monochrome theme
+            SendToUi("state:loaded", new PersistedState { Settings = MakeDemoSettings("maxFocus", "phase", false), Sessions = demoSessions });
+            SendToUi("command:setDemoTimer", new { remainingSeconds = 1044, totalSeconds = 1500, cycleCount = 2, status = "running" });
+            await Task.Delay(700);
+            await CaptureWebViewPngAsync(Path.Combine(outDir, "theme-maxfocus.png"));
+
+            // 4. Dark Obsidian with Blurred Album Cover
+            SendToUi("state:loaded", new PersistedState { Settings = MakeDemoSettings("dark", "blurredCover", true), Sessions = demoSessions });
+            SendToUi("media:status", demoMedia);
+            SendToUi("command:setDemoTimer", new { remainingSeconds = 1044, totalSeconds = 1500, cycleCount = 2, status = "running" });
+            await Task.Delay(700);
             await CaptureWebViewPngAsync(Path.Combine(outDir, "focus-cover.png"));
 
-            SendToUi("command:setSettingsOpen", new { open = true });
-            await Task.Delay(450);
+            // 5. Ambient Soundscape popover (Speech Blocker armed, timer paused so capture stays silent)
+            SendToUi("state:loaded", new PersistedState { Settings = MakeDemoSettings("dark", "phase", false, ambientOn: true), Sessions = demoSessions });
+            SendToUi("command:setDemoTimer", new { remainingSeconds = 1044, totalSeconds = 1500, cycleCount = 2, status = "paused" });
+            SendToUi("command:setSoundscapeOpen", new { open = true });
+            await Task.Delay(550);
+            await CaptureWebViewPngAsync(Path.Combine(outDir, "soundscape.png"));
+            SendToUi("command:setSoundscapeOpen", new { open = false });
+            await Task.Delay(250);
+
+            // 6. Settings -> Look tab (3x2 Theme Picker)
+            SendToUi("state:loaded", new PersistedState { Settings = MakeDemoSettings("dark", "phase", false), Sessions = demoSessions });
+            SendToUi("command:setSettingsOpen", new { open = true, tab = "look" });
+            await Task.Delay(550);
             await CaptureWebViewPngAsync(Path.Combine(outDir, "settings.png"));
             SendToUi("command:setSettingsOpen", new { open = false });
             await Task.Delay(250);
 
+            // 7. Collapsible Always-on-Top Mini Pill (Aurora Glass with live circular progress ring)
+            SendToUi("state:loaded", new PersistedState { Settings = MakeDemoSettings("aurora", "phase", false), Sessions = demoSessions });
+            SendToUi("command:setDemoTimer", new { remainingSeconds = 1044, totalSeconds = 1500, cycleCount = 2, status = "running" });
             ApplyMode("mini");
             SendToUi("command:setMode", new { mode = "mini" });
-            await Task.Delay(600);
-            await CaptureWebViewPngAsync(Path.Combine(outDir, "mini-pill.png"));
-
-            ApplyMode("card");
-            SendToUi("command:setMode", new { mode = "card" });
-            var phaseSettings = _storage.LoadSettings();
-            phaseSettings.BackgroundMode = "phase";
-            SendToUi("state:loaded", new PersistedState
-            {
-                Settings = phaseSettings,
-                Sessions = _storage.LoadSessions(),
-            });
             await Task.Delay(650);
-            await CaptureWebViewPngAsync(Path.Combine(outDir, "focus-phase.png"));
-
-            SendToUi("command:toggleTimer");
-            await Task.Delay(250);
+            await CaptureWebViewPngAsync(Path.Combine(outDir, "mini-pill.png"));
         }
         finally
         {
             _isQuitting = true;
             _ = Dispatcher.BeginInvoke(Close);
         }
+    }
+
+    private static string CreateDemoCoverDataUrl()
+    {
+        using var bmp = new System.Drawing.Bitmap(256, 256);
+        using (var g = System.Drawing.Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var sky = new System.Drawing.Drawing2D.LinearGradientBrush(
+                new System.Drawing.Rectangle(0, 0, 256, 256),
+                DrawingColor.FromArgb(42, 24, 68),
+                DrawingColor.FromArgb(236, 112, 86),
+                62f);
+            g.FillRectangle(sky, 0, 0, 256, 256);
+
+            using var sun = new System.Drawing.SolidBrush(DrawingColor.FromArgb(225, 255, 206, 148));
+            g.FillEllipse(sun, 74, 58, 108, 108);
+
+            using var horizon = new System.Drawing.SolidBrush(DrawingColor.FromArgb(195, 26, 18, 44));
+            g.FillPolygon(horizon, new[]
+            {
+                new DrawingPoint(0, 256),
+                new DrawingPoint(0, 178),
+                new DrawingPoint(82, 148),
+                new DrawingPoint(154, 172),
+                new DrawingPoint(256, 140),
+                new DrawingPoint(256, 256),
+            });
+        }
+
+        using var ms = new MemoryStream();
+        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+        return $"data:image/png;base64,{Convert.ToBase64String(ms.ToArray())}";
     }
 
     private async Task CaptureWebViewPngAsync(string path)

@@ -8,7 +8,7 @@ import { NowPlayingBar } from './components/NowPlayingBar';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { PhaseTabs } from './components/PhaseTabs';
 import { ResizeHandles } from './components/ResizeHandles';
-import { SettingsDrawer } from './components/SettingsDrawer';
+import { SettingsDrawer, SettingsTab } from './components/SettingsDrawer';
 import { SoundscapePopover } from './components/SoundscapePopover';
 import { TimerRing } from './components/TimerRing';
 import { TitleBar } from './components/TitleBar';
@@ -57,6 +57,7 @@ export const App: React.FC = () => {
   );
   const [mode, setMode] = useState<WindowMode>('card');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsRequestedTab, setSettingsRequestedTab] = useState<SettingsTab | null>(null);
   const [soundscapeOpen, setSoundscapeOpen] = useState(false);
   const [ambientAuditioning, setAmbientAuditioning] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -414,8 +415,21 @@ export const App: React.FC = () => {
           }
           break;
         case 'command:setSettingsOpen':
+          if (msg.payload.tab) setSettingsRequestedTab(msg.payload.tab);
           setSettingsOpen(Boolean(msg.payload.open));
           if (msg.payload.open) setSoundscapeOpen(false);
+          break;
+        case 'command:setSoundscapeOpen':
+          setSoundscapeOpen(Boolean(msg.payload.open));
+          if (msg.payload.open) setSettingsOpen(false);
+          break;
+        case 'command:setDemoTimer':
+          engineRef.current?.setDemoState(
+            msg.payload.remainingSeconds,
+            msg.payload.totalSeconds,
+            msg.payload.cycleCount,
+            msg.payload.status,
+          );
           break;
         case 'command:openOnboarding':
           setSettingsOpen(false);
@@ -980,6 +994,7 @@ export const App: React.FC = () => {
 
       <SettingsDrawer
         open={settingsOpen}
+        requestedTab={settingsRequestedTab}
         settings={settings}
         todayCount={todayCount}
         mediaStatus={mediaStatus}

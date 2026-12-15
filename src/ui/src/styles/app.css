@@ -4268,23 +4268,36 @@ div.pill-preview-host[data-theme='maxFocus'] .app-root .mini-time {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 46px 12px 14px;
+  padding: 40px 12px 12px;
   animation: fadeIn 140ms ease;
 }
 
 .soundscape-popover {
   width: 100%;
-  max-height: calc(100% - 10px);
+  max-height: calc(100% - 6px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 13px 14px 14px;
+  gap: 10px;
+  padding: 12px 13px;
   border-radius: 14px;
   background: rgba(20, 21, 28, 0.96);
   border: 1px solid var(--border-strong);
   box-shadow: 0 18px 38px -10px rgba(0, 0, 0, 0.62);
   animation: soundscapePop 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.soundscape-popover::-webkit-scrollbar {
+  width: 5px;
+}
+
+.soundscape-popover::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.soundscape-popover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
 }
 
 @keyframes soundscapePop {
@@ -4558,6 +4571,10 @@ div.pill-preview-host[data-theme='maxFocus'] .app-root .mini-time {
   box-shadow: 0 14px 32px -10px rgba(15, 23, 42, 0.22);
 }
 
+[data-theme='light'] .soundscape-popover::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+}
+
 [data-theme='light'] .soundscape-switch input[type='checkbox'] {
   background: rgba(15, 23, 42, 0.18);
 }
@@ -4584,6 +4601,10 @@ div.pill-preview-host[data-theme='maxFocus'] .app-root .mini-time {
   border-color: #cbb8a0;
   border-radius: 11px;
   box-shadow: 0 3px 0 #cbb69c, 0 14px 28px -12px rgba(45, 31, 22, 0.26);
+}
+
+[data-theme='paper'] .soundscape-popover::-webkit-scrollbar-thumb {
+  background: rgba(45, 31, 22, 0.20);
 }
 
 [data-theme='paper'] .soundscape-switch input[type='checkbox'] {

@@ -31,7 +31,17 @@ export type HostInboundMessage =
   | { type: 'command:skipPhase' }
   | { type: 'command:resetTimer' }
   | { type: 'command:setMode'; payload: { mode: WindowMode } }
-  | { type: 'command:setSettingsOpen'; payload: { open: boolean } }
+  | { type: 'command:setSettingsOpen'; payload: { open: boolean; tab?: 'timer' | 'look' | 'music' | 'system' } }
+  | { type: 'command:setSoundscapeOpen'; payload: { open: boolean } }
+  | {
+      type: 'command:setDemoTimer';
+      payload: {
+        remainingSeconds: number;
+        totalSeconds: number;
+        cycleCount: number;
+        status: 'idle' | 'running' | 'paused';
+      };
+    }
   | { type: 'command:openOnboarding' }
   | { type: 'command:setAlwaysOnTop'; payload: { enabled: boolean } }
   | { type: 'command:setAmbientEnabled'; payload: { enabled: boolean } };
