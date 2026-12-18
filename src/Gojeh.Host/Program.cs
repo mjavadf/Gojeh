@@ -54,6 +54,7 @@ internal static class Program
         };
 
         var mainWindow = new MainWindow();
+        app.SessionEnding += (_, _) => mainWindow.PrepareForSystemShutdown();
 
         using var cts = new CancellationTokenSource();
         var wakeListener = Task.Run(() =>

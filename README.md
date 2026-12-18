@@ -125,7 +125,7 @@ Download the latest version from **[GitHub Releases](https://github.com/mjavadf/
 .\dev.ps1
 
 # Package Velopack MSI, Portable ZIP, Lite ZIP + SHA256SUMS.txt into .\release\
-.\release.ps1 -Version "1.3.0"
+.\release.ps1 -Version "1.3.1"
 ```
 
 <details>

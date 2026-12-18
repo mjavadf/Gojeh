@@ -5,6 +5,7 @@ import {
   MediaStatus,
   MediaTarget,
   PersistedState,
+  PersistedTimerState,
   Phase,
   SessionRecord,
   UpdateState,
@@ -149,6 +150,15 @@ class HostBridge {
     }
   }
 
+  public saveTimerState(timerState: PersistedTimerState): void {
+    if (this.isNativeHost) {
+      this.post('timer:save', timerState);
+    } else {
+      const current = this.loadFallbackState();
+      this.saveFallbackState({ ...current, timerState });
+    }
+  }
+
   public resetTodaySessions(): void {
     if (this.isNativeHost) {
       this.post('sessions:resetToday', {});
@@ -234,6 +244,7 @@ class HostBridge {
       return {
         settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
         sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+        timerState: parsed.timerState ?? null,
       };
     } catch {
       return { settings: { ...DEFAULT_SETTINGS }, sessions: [] };

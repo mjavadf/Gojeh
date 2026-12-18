@@ -2,6 +2,12 @@
 
 All notable changes to **Gojeh** are documented in this file.
 
+## [1.3.1] - 2026-12-18
+
+### Added
+- **Persistent Timer State Across Restarts & Closures** — Gojeh now atomically saves your active phase, remaining time, progress, and cycle count to `%AppData%\Gojeh\timer.json` on state changes, every second while running, and on app quit / Windows shutdown (`SessionEnding`). When reopened, an in-progress timer resumes **paused** at the exact saved time and phase.
+- **Configurable New-Day Timer Reset ("Reset timer on new day")** — choose in **Settings → Timer → Flow & Stats** whether reopening Gojeh after your logical day reset hour starts a fresh Focus session (default) or restores the unfinished timer from the previous day.
+
 ## [1.3.0] - 2026-12-15
 
 ### Added

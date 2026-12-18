@@ -1,6 +1,7 @@
 import {
   getPhaseDurationSeconds,
   GojehSettings,
+  PersistedTimerState,
   Phase,
   SessionRecord,
   TimerSnapshot,
@@ -36,6 +37,9 @@ export class TimerEngine {
   }
 
   public getSnapshot(): TimerSnapshot {
+    if (this.status === 'running' && this.targetEndMs !== null) {
+      this.syncRemaining();
+    }
     const clampedRemaining = Math.max(0, this.remainingMs);
     const progress =
       this.totalMs > 0 ? Math.min(1, Math.max(0, 1 - clampedRemaining / this.totalMs)) : 0;
@@ -135,6 +139,46 @@ export class TimerEngine {
     const next = Math.max(0, Math.floor(count));
     if (this.cycleCount === next) return;
     this.cycleCount = next;
+    this.emitChange();
+  }
+
+  public restoreState(saved: PersistedTimerState): void {
+    const validPhase: Phase =
+      saved.phase === 'focus' || saved.phase === 'shortBreak' || saved.phase === 'longBreak'
+        ? saved.phase
+        : 'focus';
+
+    this.stopTicker();
+    this.phase = validPhase;
+    this.targetEndMs = null;
+    this.cycleCount =
+      typeof saved.cycleCount === 'number' && Number.isFinite(saved.cycleCount)
+        ? Math.max(0, Math.floor(saved.cycleCount))
+        : 0;
+
+    const fallbackDurationMs = this.getPhaseDurationMs(validPhase);
+    const savedTotalMs =
+      typeof saved.totalMs === 'number' && Number.isFinite(saved.totalMs)
+        ? Math.min(180 * 60 * 1000, Math.max(5000, Math.round(saved.totalMs)))
+        : fallbackDurationMs;
+    const savedRemainingMs =
+      typeof saved.remainingMs === 'number' && Number.isFinite(saved.remainingMs)
+        ? Math.max(0, Math.min(savedTotalMs, Math.round(saved.remainingMs)))
+        : 0;
+
+    const wasActive =
+      (saved.status === 'running' || saved.status === 'paused') && savedRemainingMs > 0;
+
+    if (wasActive) {
+      this.status = 'paused';
+      this.totalMs = savedTotalMs;
+      this.remainingMs = savedRemainingMs;
+    } else {
+      this.status = 'idle';
+      this.totalMs = fallbackDurationMs;
+      this.remainingMs = fallbackDurationMs;
+    }
+
     this.emitChange();
   }
 

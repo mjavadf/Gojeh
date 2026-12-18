@@ -30,6 +30,7 @@ internal sealed class GojehSettings
     public int? LongBreakDurationSeconds { get; set; }
     public int LongBreakInterval { get; set; } = 4;
     public int DayResetHour { get; set; } = 5; // 0..6 local hour when a new logical day starts
+    public bool ResetTimerOnNewDay { get; set; } = true;
     public bool AutoStartBreaks { get; set; } = false;
     public bool AutoStartFocus { get; set; } = false;
     public bool SoundEnabled { get; set; } = true;
@@ -85,11 +86,22 @@ internal sealed class SessionRecord
     public string? Label { get; set; }
 }
 
+internal sealed class PersistedTimerState
+{
+    public string Phase { get; set; } = "focus";
+    public string Status { get; set; } = "idle";
+    public long RemainingMs { get; set; }
+    public long TotalMs { get; set; }
+    public int CycleCount { get; set; }
+    public string SavedAt { get; set; } = string.Empty;
+}
+
 internal sealed class PersistedState
 {
     public GojehSettings Settings { get; set; } = new();
     public List<SessionRecord> Sessions { get; set; } = [];
     public string? CustomChimeDataUrl { get; set; }
+    public PersistedTimerState? TimerState { get; set; }
 }
 
 internal sealed class WindowLayout

@@ -312,6 +312,7 @@ export interface GojehSettings {
   longBreakDurationSeconds?: number;
   longBreakInterval: number;
   dayResetHour: number; // 0..6 local hour when a new logical day starts
+  resetTimerOnNewDay: boolean;
   autoStartBreaks: boolean;
   autoStartFocus: boolean;
   soundEnabled: boolean;
@@ -354,10 +355,20 @@ export interface SessionRecord {
   label?: string; // reserved for v2 tasks/tags
 }
 
+export interface PersistedTimerState {
+  phase: Phase;
+  status: 'idle' | 'running' | 'paused';
+  remainingMs: number;
+  totalMs: number;
+  cycleCount: number;
+  savedAt: string; // ISO timestamp
+}
+
 export interface PersistedState {
   settings: GojehSettings;
   sessions: SessionRecord[];
   customChimeDataUrl?: string;
+  timerState?: PersistedTimerState | null;
 }
 
 export interface TimerSnapshot {
@@ -375,6 +386,7 @@ export const DEFAULT_SETTINGS: GojehSettings = {
   longBreakMinutes: 15,
   longBreakInterval: 4,
   dayResetHour: 5,
+  resetTimerOnNewDay: true,
   autoStartBreaks: false,
   autoStartFocus: false,
   soundEnabled: true,

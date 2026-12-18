@@ -9,6 +9,7 @@ internal sealed class StorageService
     private readonly string _settingsPath;
     private readonly string _sessionsPath;
     private readonly string _layoutPath;
+    private readonly string _timerStatePath;
 
     public StorageService()
     {
@@ -19,6 +20,7 @@ internal sealed class StorageService
         _settingsPath = Path.Combine(_dataDir, "settings.json");
         _sessionsPath = Path.Combine(_dataDir, "sessions.json");
         _layoutPath = Path.Combine(_dataDir, "window.json");
+        _timerStatePath = Path.Combine(_dataDir, "timer.json");
     }
 
     public GojehSettings LoadSettings()
@@ -135,6 +137,16 @@ internal sealed class StorageService
     public void SaveWindowLayout(WindowLayout layout)
     {
         WriteJsonAtomic(_layoutPath, layout);
+    }
+
+    public PersistedTimerState? LoadTimerState()
+    {
+        return ReadJson<PersistedTimerState?>(_timerStatePath, () => null);
+    }
+
+    public void SaveTimerState(PersistedTimerState state)
+    {
+        WriteJsonAtomic(_timerStatePath, state);
     }
 
     private static T ReadJson<T>(string path, Func<T> fallback)

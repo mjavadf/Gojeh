@@ -88,6 +88,7 @@ export const App: React.FC = () => {
   const customChimeRef = useRef(customChimeDataUrl);
   customChimeRef.current = customChimeDataUrl;
   const wasFocusRunningRef = useRef(false);
+  const hasLoadedInitialStateRef = useRef(false);
 
   const engineRef = useRef<TimerEngine | null>(null);
   const ambientEngineRef = useRef<AmbientEngine | null>(null);
@@ -295,6 +296,24 @@ export const App: React.FC = () => {
     hostBridge.setWindowMode(nextMode);
   }, []);
 
+  const persistTimerSnapshot = useCallback((snap: TimerSnapshot) => {
+    hostBridge.saveTimerState({
+      phase: snap.phase,
+      status: snap.status,
+      remainingMs: Math.round(snap.remainingMs),
+      totalMs: Math.round(snap.totalMs),
+      cycleCount: snap.cycleCount,
+      savedAt: new Date().toISOString(),
+    });
+  }, []);
+
+  const handleQuit = useCallback(() => {
+    if (hasLoadedInitialStateRef.current && engineRef.current) {
+      persistTimerSnapshot(engineRef.current.getSnapshot());
+    }
+    hostBridge.quitApp();
+  }, [persistTimerSnapshot]);
+
   const toggleTimer = useCallback(() => {
     if (settingsRef.current.soundEnabled) {
       playSoftClick(settingsRef.current.soundVolume);
@@ -341,6 +360,8 @@ export const App: React.FC = () => {
             ...DEFAULT_SETTINGS,
             ...msg.payload.settings,
             dayResetHour: clampDayResetHour(msg.payload.settings?.dayResetHour),
+            resetTimerOnNewDay:
+              msg.payload.settings?.resetTimerOnNewDay ?? DEFAULT_SETTINGS.resetTimerOnNewDay,
             ambientVolume: Math.min(
               1,
               Math.max(0.05, msg.payload.settings?.ambientVolume ?? DEFAULT_SETTINGS.ambientVolume),
@@ -371,10 +392,36 @@ export const App: React.FC = () => {
           const loadedDayKey = getLogicalDayKey(new Date(), merged.dayResetHour);
           activeDayKeyRef.current = loadedDayKey;
           setActiveDayKey(loadedDayKey);
+          const loadedSessions = msg.payload.sessions ?? [];
           setSettings(merged);
-          setSessions(msg.payload.sessions ?? []);
+          setSessions(loadedSessions);
           setCustomChimeDataUrl(msg.payload.customChimeDataUrl ?? null);
           engineRef.current?.updateSettings(merged);
+
+          const savedTimer = msg.payload.timerState;
+          const savedAtDate = savedTimer?.savedAt ? new Date(savedTimer.savedAt) : null;
+          const isSameLogicalDay =
+            savedAtDate !== null &&
+            !Number.isNaN(savedAtDate.getTime()) &&
+            getLogicalDayKey(savedAtDate, merged.dayResetHour) === loadedDayKey;
+
+          if (savedTimer && (isSameLogicalDay || !merged.resetTimerOnNewDay)) {
+            engineRef.current?.restoreState(savedTimer);
+          } else {
+            engineRef.current?.selectPhase('focus');
+            const todayFocusCount = countTodayFocusSessions(
+              loadedSessions,
+              merged.dayResetHour,
+              loadedDayKey,
+            );
+            const interval = Math.max(1, merged.longBreakInterval);
+            engineRef.current?.setCycleCount(todayFocusCount % interval);
+            if (savedTimer && engineRef.current) {
+              persistTimerSnapshot(engineRef.current.getSnapshot());
+            }
+          }
+
+          hasLoadedInitialStateRef.current = true;
           if (!merged.onboardingCompleted) {
             setOnboardingOpen(true);
           }
@@ -465,7 +512,7 @@ export const App: React.FC = () => {
 
     hostBridge.requestInitialState();
     return unsub;
-  }, [toggleTimer]);
+  }, [persistTimerSnapshot, toggleTimer]);
 
   // Sync active logical day immediately when user changes dayResetHour in Settings
   useEffect(() => {
@@ -572,6 +619,7 @@ export const App: React.FC = () => {
 
   // Keep Windows tray + taskbar icon & tooltip synced cleanly (including theme/accent colors)
   const formattedTime = formatTime(snapshot.remainingMs);
+  const remainingSeconds = Math.max(0, Math.ceil(snapshot.remainingMs / 1000));
   const progressStep = Math.round(snapshot.progress * 48);
   useEffect(() => {
     const label = PHASE_META[snapshot.phase].shortLabel;
@@ -587,6 +635,34 @@ export const App: React.FC = () => {
       accentHex: activeAccentHex,
     });
   }, [snapshot.phase, snapshot.status, progressStep, formattedTime, todayCount, activeAccentHex]);
+
+  // Persist live timer state on transitions and once per second while counting down
+  useEffect(() => {
+    if (!hasLoadedInitialStateRef.current) return;
+    persistTimerSnapshot(snapshotRef.current);
+  }, [
+    snapshot.phase,
+    snapshot.status,
+    remainingSeconds,
+    snapshot.totalMs,
+    snapshot.cycleCount,
+    persistTimerSnapshot,
+  ]);
+
+  // Flush final millisecond-accurate timer state on page unload/hide
+  useEffect(() => {
+    const flushTimerState = () => {
+      if (!hasLoadedInitialStateRef.current || !engineRef.current) return;
+      persistTimerSnapshot(engineRef.current.getSnapshot());
+    };
+
+    window.addEventListener('beforeunload', flushTimerState);
+    window.addEventListener('pagehide', flushTimerState);
+    return () => {
+      window.removeEventListener('beforeunload', flushTimerState);
+      window.removeEventListener('pagehide', flushTimerState);
+    };
+  }, [persistTimerSnapshot]);
 
   // End live ambient preview once both Soundscape popover and Settings are closed
   useEffect(() => {
@@ -1032,7 +1108,7 @@ export const App: React.FC = () => {
           setSettingsOpen(false);
           setOnboardingOpen(true);
         }}
-        onQuit={() => hostBridge.quitApp()}
+        onQuit={handleQuit}
         onClose={() => setSettingsOpen(false)}
       />
 

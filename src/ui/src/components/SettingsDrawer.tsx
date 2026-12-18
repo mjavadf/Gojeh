@@ -407,6 +407,18 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   </div>
                 </div>
 
+                <label
+                  className="toggle-row"
+                  title="Start a fresh Focus session on a new day instead of restoring an unfinished timer from the previous day"
+                >
+                  <span>Reset timer on new day</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.resetTimerOnNewDay}
+                    onChange={(e) => onChange({ resetTimerOnNewDay: e.target.checked })}
+                  />
+                </label>
+
                 <div className="setting-row">
                   <span>
                     Today&apos;s stats{' '}

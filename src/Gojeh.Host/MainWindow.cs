@@ -53,6 +53,7 @@ internal sealed class MainWindow : Window
 
     private GojehSettings _settings;
     private WindowLayout _layout;
+    private PersistedTimerState? _latestTimerState;
     private DrawingIcon? _windowIcon;
     private HwndSource? _hwndSource;
     private IntPtr _hwnd;
@@ -442,6 +443,18 @@ internal sealed class MainWindow : Window
                 {
                     var remaining = _storage.ClearTodaySessions(_settings.DayResetHour);
                     SendToUi("sessions:updated", remaining);
+                    break;
+                }
+
+                case "timer:save":
+                {
+                    if (_captureStarted) break;
+                    var timerState = envelope.Payload.Deserialize<PersistedTimerState>(BridgeJson.Options);
+                    if (timerState is not null)
+                    {
+                        _latestTimerState = timerState;
+                        _storage.SaveTimerState(timerState);
+                    }
                     break;
                 }
 
@@ -845,11 +858,14 @@ internal sealed class MainWindow : Window
 
     private void SendInitialState()
     {
+        var timerState = _storage.LoadTimerState();
+        _latestTimerState = timerState;
         var state = new PersistedState
         {
             Settings = _settings,
             Sessions = _storage.LoadSessions(),
             CustomChimeDataUrl = _storage.LoadCustomChimeDataUrl(),
+            TimerState = timerState,
         };
         SendToUi("state:loaded", state);
     }
@@ -1076,6 +1092,16 @@ internal sealed class MainWindow : Window
         }
     }
 
+    public void PrepareForSystemShutdown()
+    {
+        PersistCurrentBounds();
+        if (!_captureStarted && _latestTimerState is not null)
+        {
+            _storage.SaveTimerState(_latestTimerState);
+        }
+        _isQuitting = true;
+    }
+
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
         if (!_isQuitting)
@@ -1087,6 +1113,10 @@ internal sealed class MainWindow : Window
 
         _isDisposed = true;
         PersistCurrentBounds();
+        if (!_captureStarted && _latestTimerState is not null)
+        {
+            _storage.SaveTimerState(_latestTimerState);
+        }
         _resizeTimer.Stop();
         _miniTopmostTimer.Stop();
 
